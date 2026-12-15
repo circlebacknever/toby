@@ -548,8 +548,7 @@ ROUTING_GROUPS = {
 }
 COLOAD_TOKEN_CEILING = 20000
 
-# These four never fire on their own. A request to make a game, to brainstorm, or to reword a reply,
-# reaches them only when the user names the skill or types its slash command.
+# These four skills require an explicit command, even if the host lists them.
 # The description states the rule for Kiro, which has no field that hides a
 # skill. Claude Code, Copilot, and Codex enforce it through the host fields.
 # Each skill needs the description clause and both host fields. toby-game once
@@ -559,16 +558,21 @@ INVOKE_ONLY_SKILLS = ["toby-game", "toby-flurry", "toby-learning", "toby-plain"]
 CODEX_HIDE_RE = re.compile(r"^policy:\s*\n(?:[ \t]+.*\n)*?[ \t]+allow_implicit_invocation:\s*false\b", re.M)
 
 
-def is_hidden(skill_dir: Path) -> bool:
-    """True when both host fields keep the skill out of the model's listing.
-
-    Claude Code and Copilot read `disable-model-invocation` in the frontmatter,
-    and Codex reads `policy.allow_implicit_invocation` in `agents/openai.yaml`.
-    """
+def hidden_on(host: str, skill_dir: Path) -> bool:
+    """Read the field each host uses to exclude a skill from automatic selection."""
+    if host == "Kiro":
+        return False
+    if host == "Codex":
+        policy = skill_dir / "agents" / "openai.yaml"
+        return policy.is_file() and bool(CODEX_HIDE_RE.search(policy.read_text()))
     meta = frontmatter((skill_dir / "SKILL.md").read_text())
-    yaml_path = skill_dir / "agents" / "openai.yaml"
-    codex = yaml_path.exists() and bool(CODEX_HIDE_RE.search(yaml_path.read_text()))
-    return meta.get("disable-model-invocation") == "true" and codex
+    return meta.get("disable-model-invocation") == "true"
+
+
+def is_hidden(skill_dir: Path) -> bool:
+    return hidden_on("Claude Code", skill_dir) and hidden_on("Codex", skill_dir)
+
+
 INVOKE_ONLY_DESCRIPTION_RE = re.compile(
     r"trigger only when the (?:user|creator) explicitly invokes", re.I
 )
@@ -579,12 +583,13 @@ def check_invoke_only(errors: list[str]) -> None:
     for name in INVOKE_ONLY_SKILLS:
         skill_md = REPO_ROOT / "skills" / name / "SKILL.md"
         if not skill_md.exists():
+            errors.append(f"Missing command skill: {name}")
             continue
         desc = description_text(skill_md.read_text())
         if not INVOKE_ONLY_DESCRIPTION_RE.search(desc):
             errors.append(
                 f"{name} must fire only on explicit invocation, and its description "
-                "does not say so. Write \"Trigger only when the user explicitly invokes\"."
+                'does not say so. Write "Trigger only when the user explicitly invokes".'
             )
         if not is_hidden(skill_md.parent):
             errors.append(
@@ -926,6 +931,25 @@ def check_install_drift(warnings: list[str]) -> None:
             )
 
 
+def check_required(skills_root: Path, errors: list[str], warnings: list[str]) -> None:
+    """Run every check that can fail validation or the evaluation gates."""
+    check_skills(skills_root, errors)
+    check_instruction_sync(errors)
+    check_output_style(errors)
+    check_floor_complements_style(errors)
+    check_stale_references(errors)
+    check_review_skill(errors)
+    check_operating_guide_refs(errors)
+    check_voice_compliance(errors, warnings)
+    check_single_source(errors)
+    check_token_budget(errors, warnings)
+    check_reference_reachability(errors, warnings)
+    check_description_backticks(errors)
+    check_invoke_only(errors)
+    check_skip_clause_targets(errors)
+    check_methods_opened(errors)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("skills_root", nargs="?", default="skills")
@@ -945,25 +969,11 @@ def main() -> int:
     errors: list[str] = []
     warnings: list[str] = []
 
-    check_skills(skills_root, errors)
-    check_instruction_sync(errors)
-    check_output_style(errors)
-    check_floor_complements_style(errors)
-    check_stale_references(errors)
-    check_review_skill(errors)
-    check_operating_guide_refs(errors)
-    check_voice_compliance(errors, warnings)
-    check_single_source(errors)
+    check_required(skills_root, errors, warnings)
     check_coined_terms(warnings)
     check_figurative_frames(warnings)
     check_ste_conformance(warnings)
-    check_token_budget(errors, warnings)
     check_cross_skill_collisions(warnings)
-    check_reference_reachability(errors, warnings)
-    check_description_backticks(errors)
-    check_invoke_only(errors)
-    check_skip_clause_targets(errors)
-    check_methods_opened(errors)
     check_anti_triggers(warnings)
     check_buried_leads(warnings)
     if args.check_install:

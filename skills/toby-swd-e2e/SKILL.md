@@ -8,13 +8,13 @@ description: >-
 
 # Toby SWD End-to-End Tests
 
-Prove each slice with a test that drives the feature through its real entry point and wiring.
+Test each slice through the same entry point a user or job calls.
 
 ## Find the harness
 
 Find the repo's end-to-end setup and add the test in its style. Open `references/harnesses.md` for the files and markers used in each stack.
 
-When the repo doesn't have an end-to-end harness, use the framework's in-process test client when one exists. Propose a new harness only when the user asked for an e2e test or the change is multi-slice work in `toby-build`. In other work, run the entry point manually, quote the output, and list the missing harness as a follow-up. Ask before installing a tool or starting a server or container (`toby-swd-environment`).
+If the repo lacks a test setup, use the framework's test client. Propose a new setup only for a requested end-to-end test or multiple slices in `toby-build`. If neither applies and you lack a client, run it manually, quote the output, and flag the missing setup. Ask before installing tools or starting servers or containers (`toby-swd-environment`).
 
 ## Drive the entry point
 
@@ -23,19 +23,25 @@ When the repo doesn't have an end-to-end harness, use the framework's in-process
 | HTTP or RPC | sends a request through the test client or running app and asserts the response |
 | Inbound webhook | posts a payload signed with the provider's test secret and reads the stored result |
 | CLI | runs the command as a subprocess and asserts stdout, stderr, and exit code |
-| Web screen | opens the page in a browser, selects elements by accessible role or visible label, and clicks what the user clicks |
+| Web screen | uses a browser to find controls by role or visible label and clicks them as a user would |
 | Mobile screen | opens the app on a simulator or emulator and taps what the user taps |
 | Library function | imports the public API as callers do (from the installed package when packaging or exports change) and calls it |
 | Queue consumer | publishes a message to the test broker and reads the stored result |
 | Scheduled job | runs the job's entry command and asserts what it wrote |
 
-For a queue consumer, ask before starting a container (`toby-swd-environment`) and run the broker with testcontainers or the repo's test compose file. Assert what the caller observes: the response body, rendered screen text, or state read back through the API.
+Use testcontainers or the repo's test compose file for a queue. Check the result the caller sees.
+
+## Check screens
+
+Render narrow and wide views during the slice. Compare them with any supplied reference. Check keyboard focus, loading, failure, retry, and cancellation. Verify late results stay off screen. Save the evidence. If you can't open the app, mark the screen unverified.
 
 ## Real and fake
 
 Keep everything inside the service boundary real: database, migrations, config loading, routing, and auth middleware. Point the test at an isolated test database, and make custom harnesses refuse any connection URL that isn't a test database.
 
-Fake only third-party services at the HTTP boundary: stub the HTTP call in the provider module, run a local stub server, or use the framework's test mail backend (`:test` in Rails, `locmem` in Django). A test that mocks an internal module is a unit test.
+Replace only the remote service. Stub the outgoing HTTP request, use a local test server, or use the framework's test mail service (`:test` in Rails, `locmem` in Django). Keep internal mocks in unit tests.
+
+For a provider change, follow `toby-swd-testing`'s `references/dependencies.md`. Start the app with each configuration. Check the provider and timeout on the actual call. If the app saves a receipt, compare its ID with the HTTP response and the provider's ID. Verify that a wrong conversion fails the test.
 
 ## Test data
 

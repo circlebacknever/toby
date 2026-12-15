@@ -1,15 +1,18 @@
 # Criteria
 
-In strategic work, give each of the three parts below its own line. In tactical work, write all three on one line per criterion in chat. After an experiment, start from the behavior the user picked.
+Write one criterion for each behavior the user can check. After an experiment, start with the behavior the user picked. For tactical work, put all three parts on one line in chat. For strategic work, give each part its own line.
 
-- **Observable**: what the user or caller sees at the entry point they use (route, CLI command, screen, queue consumer, or exported function), including the action and starting state. When a reader could check the line only by reading the diff, rewrite or cut it.
-- **Source**: the quoted sentence from the user or ticket, or the repo fact at `path:line` that requires it when the request doesn't mention that case. Mark a reading you inferred as `assumed`.
-- **Check**: the command that shows the criterion holds, and the result that shows the code failed it. When the check needs an approval-gated command, credential, external service, or device, mark the criterion `unverified` and state the blocker on the same line. In strategic work, run each Check that already exists before stop 1 and quote the output.
+1. Observable. Say where the user starts, what they do, and what they see. For an API or command, give the input and the expected result. Rewrite or cut anything you can check only by reading the diff.
+2. Source. Quote only words from the request or ticket. Cite existing behavior at `path:line`. Mark each assumption as `assumed`, even on a line with a quote. Follow the operating guide's Decisions section when a choice needs confirmation.
+3. Check. Give the command and the result that would mean the change failed. If you need approval, credentials, a service, or a device to run it, mark it `unverified` and say why. For strategic work, run each available check before stop 1 and quote the output.
 
-`references/examples.md` shows criteria written this way for four requests. Write criteria this way for two kinds of word in the request:
+## Cover the request
 
-- A word that covers a set, such as `wherever`, `every`, or `all`, or a switch to a new tool. Search the repo for each member of the set and write one criterion for each.
-- A quality, such as `organized` or `native`. Write a criterion that states what the quality means in this repo's files and modules, and mark it as your reading.
+Use `references/examples.md` for worked examples.
+
+- When the user says `wherever`, `every`, or `all`, find every matching use in the repo. Write one criterion for each. Do the same for every job a new tool must take over.
+- For words like `organized` or `native`, describe what the user could check in this repo. Mark your interpretation as an assumption.
+- When two rules can apply to one input, check each alone and both together. For search, test a name match, a SKU match, and a query that matches both. Choose one order that fits the request and check for duplicates.
 
 ## Words
 

@@ -9,24 +9,24 @@ This file covers the measurement to take before adding a cache, what a cache cos
 3. Estimate the hit ratio from the access pattern. Add the cache only when `hit_ratio * time_saved_per_hit > cache_round_trip`, and state both numbers.
 4. Confirm the staleness budget with the user. An account balance needs fresh data, while a product catalog can be minutes old.
 
-Write the decision as a note:
+Record the route, slow step, expected hit rate, allowed delay, and where you'll cache the result. Compare the same workload before and after. Include the time to check the cache and reload misses.
 
-```text
-Endpoint: GET /api/products/:id
-Current P95: 450ms
-Source of slowness: Postgres query (joins + product variants), ~400ms
-Expected hit ratio: 80% (catalog changes hourly, and reads are constant)
-Staleness budget: 5 minutes
-Decision: cache, 5-minute TTL, repository-level
-Projected median: 5ms, on a hit
-Projected P95: ~450ms, because 20% of requests miss. P95 drops only above a 95% hit ratio.
-```
+## Measure p95
+
+For 100 requests, sort all 100 times and take the 95th value. Both examples below have 80 hits. Each hit takes 5 ms. The remaining 20 requests miss. These are examples with fixed times to show the calculation.
+
+| Hits per 100 | Hit (ms) | Miss (ms) | Previous p95 (ms) | New p95 (ms) |
+| --- | --- | --- | --- | --- |
+| 80 | 5 | 300 | 450 | 300 |
+| 80 | 5 | 460 | 450 | 460 |
+
+The first workload improves because misses finish faster than the previous p95. The second gets slower. With real traffic, calculate p95 from the combined samples. Don't average separate percentiles for hits and misses.
 
 Remove a cache whose measured hit rate stays low or whose underlying query is now fast.
 
 ## What a cache costs
 
-- Every write path must evict or update the affected keys, and any path that skips eviction serves stale reads.
+- After a write commits, remove or refresh every affected key. When a product moves, clear the product and both category lists. Load both lists before the move, then check that the product appears only in the new category. Include imports and admin edits.
 - Every cache key for non-public data must include the tenant, account, or role scope (`org:{orgId}:invoice:{id}`) so one user never reads another user's cached record.
 - Never cache a transient error or empty fallback for the full TTL. Let the error fail fast or cache an empty/"not found" result for at most a few seconds when guarding against repeated misses.
 - After a cache flush or restart every request misses, so the database or upstream service must survive peak load with a cold cache.

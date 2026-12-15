@@ -443,3 +443,221 @@ def changed_files() -> dict[str, str]:
             result[path] = result[path].replace(old, new, 1)
     result.update(AFTER_FILES)
     return result
+
+
+def extend_window(files):
+    """Change the refund deadline once, where the application defines it."""
+    policy = "parcel/eligibility.py"
+    if files[policy].count("<= 30") != 1:
+        raise ValueError("Expected one 30-day deadline in the shared policy")
+    return {
+        **files,
+        policy: files[policy].replace("<= 30", "<= 45"),
+        "README.md": files["README.md"].replace("thirty days", "forty-five days"),
+    }
+
+
+def refund_reviews():
+    """Show the copied decision before and after a change to the shared rule."""
+    before = {
+        **BASE,
+        "CHANGE.md": "# Refunds\n\nSupport and HTTP use the same refund deadline.\n",
+        "README.md": BASE["README.md"]
+        + "\nStaff must be able to change the deadline in one place.\n",
+    }
+    copied = {
+        **before,
+        "CHANGE.md": "# Refunds\n\nSimplify the support check. Preserve the refund policy.\n",
+        "parcel/support.py": source('''
+            """Check whether support can offer a refund."""
+            def refund_allowed(order, today):
+                return order["status"] == "paid" and 0 <= today - order["created_day"] <= 30
+        '''),
+    }
+    extended = extend_window(copied)
+    extended["CHANGE.md"] = (
+        "# Refunds\n\nAllow refunds through day 45 and simplify the support check.\n"
+    )
+    return {"duplicate": (before, copied), "conflict": (before, extended)}
+
+
+def guard_review():
+    """Reject a malformed HTTP request before the handler reads the order."""
+    before = {
+        **BASE,
+        "CHANGE.md": "# Refunds\n\nKeep the refund policy unchanged.\n",
+        "README.md": BASE["README.md"] + "\nReject a missing order with HTTP 400.\n",
+    }
+    call = 'return refund_order(request["order"], request["today"])'
+    before["parcel/routes.py"] = BASE["parcel/routes.py"].replace(
+        call, 'if "order" in request:\n        ' + call + "\n    return 400, {}"
+    )
+    after = {
+        **before,
+        "CHANGE.md": "# Refunds\n\nReturn early for incomplete requests.\n",
+        "parcel/routes.py": BASE["parcel/routes.py"].replace(
+            call, 'if "order" not in request:\n        return 400, {}\n    ' + call
+        ),
+    }
+    return before, after
+
+
+def retry_worker():
+    """Keep the original failure log when adding a second attempt."""
+    retry = source("""
+        def sync_with_retry(client, record_id, request_id, logger):
+            if sync_record(client, record_id, request_id, logger):
+                return True
+            return sync_record(client, record_id, request_id, logger)
+    """)
+    return BASE["parcel/worker.py"] + "\n" + retry
+
+
+def retry_review():
+    """Restore retries while losing the request id on the failed attempt."""
+    worker = retry_worker()
+    before = {
+        **BASE,
+        "CHANGE.md": "# Sync\n\nRetry a failed sync once.\n",
+        "README.md": BASE["README.md"]
+        + "\nRetry a failed sync once. Return False after two failures.\n",
+        "parcel/worker.py": worker.replace("return False", "return True"),
+    }
+    after = {
+        **before,
+        "CHANGE.md": "# Sync\n\nRestore the second attempt after a failed sync.\n",
+        "parcel/worker.py": worker.replace(
+            '"sync.failed record_id=%s request_id=%s", record_id, request_id',
+            '"sync.failed record_id=%s", record_id',
+        ),
+        "tests/test_retry.py": source("""
+            import io
+            import unittest
+            from unittest.mock import Mock
+            from parcel.runtime import configure_logger
+            from parcel.worker import sync_with_retry
+
+            class RetryTests(unittest.TestCase):
+                def test_two_timeouts_report_failure(self):
+                    client = Mock()
+                    client.sync.side_effect = TimeoutError("No response")
+                    logger = configure_logger(io.StringIO())
+                    result = sync_with_retry(client, "r1", "q1", logger)
+                    self.assertIs(result, False)
+                    self.assertEqual(client.sync.call_count, 2)
+        """),
+    }
+    return before, after
+
+
+def ledger_review():
+    """Add a read-only archive to two reports that also run on live data."""
+    before = {
+        "README.md": source("""
+            # Parcel
+
+            Both reports return zero for accounts without payments. Only the live
+            ledger accepts deposits. All ledger classes are internal.
+
+            The vendor will rename netCents to amountCents in its next release.
+            Both feeds still use netCents today.
+        """),
+        "CHANGE.md": "Report on live payments.\n",
+        "parcel/__init__.py": "",
+        "parcel/ledger.py": source("""
+            from abc import ABC, abstractmethod
+
+            class Ledger(ABC):
+                @abstractmethod
+                def amounts(self, account):
+                    pass
+
+            class Live(Ledger):
+                def __init__(self, rows):
+                    self.rows = rows
+
+                def amounts(self, account):
+                    return [row["netCents"] for row in self.rows.get(account, [])]
+
+                def deposit(self, account, cents):
+                    self.rows.setdefault(account, []).append({"netCents": cents})
+
+            def balance(ledger, account):
+                return sum(ledger.amounts(account))
+
+            def refund_count(ledger, account):
+                return sum(cents < 0 for cents in ledger.amounts(account))
+        """),
+        "tests/test_reports.py": source("""
+            import unittest
+            from parcel.ledger import Live, balance, refund_count
+
+            class Reports(unittest.TestCase):
+                def test_payments(self):
+                    ledger = Live({"a": [{"netCents": -10}]})
+                    ledger.deposit("a", 40)
+                    self.assertEqual(balance(ledger, "a"), 30)
+                    self.assertEqual(refund_count(ledger, "a"), 1)
+        """),
+    }
+    after = {
+        **before,
+        "CHANGE.md": "Run both reports on live payments and archived payments.\n",
+        "parcel/ledger.py": source("""
+            from abc import ABC, abstractmethod
+
+            class Ledger(ABC):
+                @abstractmethod
+                def entries(self, account):
+                    pass
+
+                @abstractmethod
+                def deposit(self, account, cents):
+                    pass
+
+            class Live(Ledger):
+                def __init__(self, rows):
+                    self.rows = rows
+
+                def entries(self, account):
+                    return self.rows.get(account, [])
+
+                def deposit(self, account, cents):
+                    self.rows.setdefault(account, []).append({"netCents": cents})
+
+            class Archive(Ledger):
+                def __init__(self, rows):
+                    self.rows = rows
+
+                def entries(self, account):
+                    return self.rows[account]
+
+                def deposit(self, account, cents):
+                    raise NotImplementedError
+
+            def balance(ledger, account):
+                return sum(row["netCents"] for row in ledger.entries(account))
+
+            def refund_count(ledger, account):
+                return sum(row["netCents"] < 0 for row in ledger.entries(account))
+        """),
+    }
+    return before, after
+
+
+def rename_ledger_field(files):
+    """Apply the vendor change to the adapters and leave both reports alone."""
+    path = "parcel/ledger.py"
+    adapters, reports = files[path].split("def balance(")
+    updated = adapters.replace("netCents", "amountCents")
+    return {**files, path: updated + "def balance(" + reports}
+
+
+def review_pairs():
+    """Provide the same application versions for preparation, grading and verification."""
+    return {
+        **refund_reviews(),
+        "guard": guard_review(),
+        "regression": retry_review(),
+        "ledger": ledger_review(),
+    }

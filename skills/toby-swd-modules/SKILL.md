@@ -2,68 +2,72 @@
 name: toby-swd-modules
 description: >-
   Checks where code goes and when to split or merge modules. Use it when a
-  change affects a module's responsibility, shared knowledge, dependencies,
-  data flow, or caller burden, even inside one function, or for placement
-  questions. Skip it for implementation details that leave those properties unchanged.
+  change affects what a module does, what it shares, what it depends on, how
+  data moves, or what callers must do. Include changes inside one function.
+  Skip it for details that leave those things unchanged.
 ---
 
 # Toby SWD Modules
 
-A good module is deep: it offers a simple interface to substantial functionality.
+Put the code for a rule or format in one module so callers can use it without repeating the details.
 
-## Where new code goes
+## Where code goes
 
-Follow "Default structure" in `toby-swd-architecture` for entry points, rules, data access, and wiring. In existing code, put new code where the surrounding code puts that knowledge, and never put a business rule in an entry point. When new code fits awkwardly, state the problem and make the smallest boundary fix that `toby-swd-campfire` allows, or list it as a follow-up at `file:line`.
+Follow "Default structure" in `toby-swd-architecture`. Look for similar code in the repo. Define a type beside the code that checks its values. Keep types for external messages beside the code that translates them. Keep business rules out of routes and jobs.
+
+A second import alone doesn't justify a shared package. If the current split makes the change harder, follow `toby-swd-campfire`.
+
+Before writing a parser or stream handler, try the existing library. Test valid, malformed, and incomplete input. Try cancellation where it applies. If the library falls short, handle the missing case behind the same interface and add a regression test.
 
 ## The checks
 
-Run the applicable checks whenever you place code or change the responsibilities of an existing module. Cite what the module hides and what callers must manage. Check a copied pattern before reusing it. Propose restructuring across files only when the current boundary obstructs the requested change or exposes shared knowledge.
+Run the checks that apply when you add or move code or change what a module does. Cite what the module handles and what callers must still do. Check nearby code before copying it. Move code across files only when the current split blocks the change or forces callers to repeat a decision.
 
-### 1. Split by what each module hides
+### 1. Group related decisions
 
-Give each module one design decision to hide, starting with decisions likely to change (such as a file format, wire protocol, or pricing rule). Splitting code by the order steps run ("first read, then parse, then write") is temporal decomposition: merge or re-split until one module hides the whole format or protocol. Split code when two teams edit it for different reasons. Put two pieces of code in one module when they share a design decision, callers always use them together, or a reader can't understand one without the other.
+Keep the details of a file format, protocol, or pricing rule together. For example, the code that reads and writes a file needs the same format. Splitting by step can force you to change the format twice. Group pieces that share a decision, always run together, or make sense only together. Split code when two teams change it for different reasons.
 
-### 2. Information-leakage check
+### 2. Find repeated rules
 
-Count how many modules must change when one file format, wire protocol, storage layout, or policy changes. More than one is leakage, so move that knowledge into a single module. Two modules that share a function signature without sharing format internals (such as a caller and an implementer) aren't leaking information.
+If a format, storage layout, or policy changed, which modules would you edit? Put repeated details in one module. Two modules can use the same function signature without both needing to know how a file is stored.
 
-### 3. Pull complexity downward
+### 3. Simplify the call
 
-Handle unavoidable complexity inside the module when it belongs to that module's job and simplifies callers. Across a process, network, or serialization boundary, prefer one coarse call over many fine-grained calls. Prefer computing a tuning value inside the module over exposing a configuration parameter whenever callers can't pick a better value.
+Handle the tricky parts once in the module if that simplifies each call. Prefer one call across a process or network to many small calls. The same applies when each call needs to encode and decode data. Calculate a tuning value internally if callers can't pick a better one.
 
-### 4. Give adjacent layers different abstractions
+### 4. Check each layer
 
-Check for pass-through methods and pass-through variables that repeat an abstraction without hiding a decision. A narrow consumer interface or provider boundary can be useful with one implementation. Open `references/pass-through.md` for the fixes.
+Look for methods and variables that only pass values along. An interface can still help with one provider if it spares callers from setting up the client or translating errors. Open `references/pass-through.md` for examples.
 
-### 5. Prefer composition over implementation inheritance
+### 5. Share behavior
 
-Use interface inheritance freely, and default to helper composition over base classes. Open `toby-swd-extensibility` when adding a case, implementation, or subclass.
+Use interfaces to describe what callers need. Prefer a helper to a base class for shared code. Open `toby-swd-extensibility` when adding a case, implementation, or subclass.
 
-### 6. Separate general code from special cases
+### 6. Separate local checks
 
-Keep caller-specific branches out of general mechanisms, and push the branch up to the caller or move it onto the data type (`toby-swd-extensibility` option 1).
+Keep checks that apply to one caller in that route, job, command or screen. For example, handle HTTP details in the route. Apply a shared rule in the function or type that enforces it for every caller.
 
 ### 7. Split or merge
 
-Split a module or function only when a reader can understand each piece on its own and each piece has a simpler interface than the original. Open `references/split-or-merge.md` before splitting, merging, extracting, or inlining code.
+Split only when a reader can understand each piece alone and each interface is simpler than the original. Open `references/split-or-merge.md` before splitting, merging, extracting, or inlining code.
 
-### 8. Depth check
+### 8. Read the call
 
-Weigh what the caller must manage (parameters, preconditions, call order, error cases) against the work the module handles inside. When the two are roughly equal, or the comment must describe internals to be complete, the module is shallow: merge or re-split it. A tiny local helper may stay shallow.
+Look at the arguments, required checks, order of calls, and errors. Can a reader use the function without reading its body? If callers must manage the internal steps, combine them or change the split. Keep a helper that explains a decision. Inline one that only forwards arguments.
 
 ## Red flags
 
 Check the diff against the eight checks above and these red flags:
 
-- **Too many tiny modules or components:** shallow modules whose interfaces add more mental overhead than their bodies save.
-- **Getters and setters for every field:** accessors that expose the storage layout. `toby-swd-interfaces` gives the replacement methods and the plain-data exception.
-- **Pattern forced onto the problem:** a Visitor, Factory, Observer, or Strategy added when direct code or a lookup map is simpler.
+- A reader has to open several tiny modules to understand one operation.
+- Getters and setters for every field expose how the data is stored. `toby-swd-interfaces` gives the replacement methods and the plain-data exception.
+- A Visitor, Factory, Observer, or Strategy makes the code harder to follow than direct calls or a lookup table.
 
 ## References
 
 Open the platform file matching the repo's stack, and a topic file only when relevant:
 
-- `references/examples.md` covers temporal decomposition, computed parameters, prop drilling, and over-componentization.
+- `references/examples.md` shows when to combine steps, calculate values for callers, or simplify nested components.
 - `references/placement-note.md` covers how to write a placement note in chat or a plan.
 - `references/web.md` covers React, Solid, and Svelte server state, shared behavior, store slices, and headless hooks.
 - `references/mobile.md` covers React Native auth state and screen data access.

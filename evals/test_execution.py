@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER = ROOT / "evals" / "execution.py"
@@ -47,16 +46,28 @@ class ExecutionChecks(unittest.TestCase):
 
     def prepare(self, case):
         result = subprocess.run(
-            [sys.executable, str(RUNNER), "prepare", case, "--parent", str(self.parent),
-             "--skills-source", str(ROOT)],
-            capture_output=True, text=True, check=True,
+            [
+                sys.executable,
+                str(RUNNER),
+                "prepare",
+                case,
+                "--parent",
+                str(self.parent),
+                "--skills-source",
+                str(ROOT),
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
         )
         return Path(json.loads(result.stdout)["workspace"])
 
     def grade(self, case, workspace):
         return subprocess.run(
             [sys.executable, str(RUNNER), "grade", case, str(workspace)],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
+            check=False,
         )
 
     def repair(self, workspace):
@@ -64,10 +75,12 @@ class ExecutionChecks(unittest.TestCase):
         original = ROOT / "evals" / "execution_cases" / "build" / "app" / "reports.py"
         path.write_text(original.read_text() + REPAIR)
         routes = workspace / "app" / "routes.py"
-        routes.write_text(routes.read_text().replace(
-            '"publish": reports.publish_report,',
-            '"publish": reports.publish_report, "archive": reports.archive_report,',
-        ))
+        routes.write_text(
+            routes.read_text().replace(
+                '"publish": reports.publish_report,',
+                '"publish": reports.publish_report, "archive": reports.archive_report,',
+            )
+        )
 
     def test_prepared_workspace_contains_task_and_snapshot_without_grader(self):
         workspace = self.prepare("build")
@@ -76,6 +89,21 @@ class ExecutionChecks(unittest.TestCase):
         self.assertTrue((workspace / ".toby-skills/toby-build/SKILL.md").is_file())
         self.assertFalse((workspace / "execution_grader.py").exists())
         self.assertFalse((workspace / "test_execution.py").exists())
+
+    def test_snapshot_tracks_the_copied_guide_and_skill_files_only(self):
+        if __package__:
+            from .execution import snapshot_digest
+        else:
+            from execution import snapshot_digest
+
+        workspace = self.prepare("build")
+        original = snapshot_digest(workspace)
+        self.assertEqual(original, snapshot_digest(self.prepare("bug-fix")))
+        (workspace / "AGENTS.md").write_text("different instructions")
+        self.assertNotEqual(original, snapshot_digest(workspace))
+        edited = snapshot_digest(workspace)
+        (workspace / ".toby-skills/toby-build/SKILL.md").write_text("other version")
+        self.assertNotEqual(edited, snapshot_digest(workspace))
 
     def test_build_baseline_fails_behavior_checks(self):
         result = self.grade("build", self.prepare("build"))
@@ -95,6 +123,41 @@ class ExecutionChecks(unittest.TestCase):
                 self.repair(workspace)
                 result = self.grade(case, workspace)
                 self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_command_must_satisfy_the_contract_even_when_the_api_passes(self):
+        call = "handle(action, report, provider, request_id)"
+        defects = {
+            "constant success": (
+                'return {"status": 200, "body": {"state": "archived"}}',
+                "200 != 409",
+            ),
+            "missing receipt": (
+                (f'result = {call}\n    result["body"].pop("archive_id", None)\n    return result'),
+                "receipt-unusual",
+            ),
+            "second send": (
+                (
+                    f"result = {call}\n"
+                    '    if action == "archive" and result["status"] == 200:\n'
+                    "        provider.archive(report.id)\n"
+                    "    return result"
+                ),
+                "test_repeating_an_archive_reuses_the_receipt",
+            ),
+            "lost request context": (
+                'return handle(action, report, provider, "other-request")',
+                "missing emitted failure event",
+            ),
+        }
+        for name, (body, evidence) in defects.items():
+            with self.subTest(name=name):
+                workspace = self.prepare("build")
+                self.repair(workspace)
+                command = workspace / "app" / "cli.py"
+                command.write_text(command.read_text().replace(f"return {call}", body))
+                result = self.grade("build", workspace)
+                self.assertNotEqual(result.returncode, 0, name)
+                self.assertIn(evidence, result.stderr)
 
     def test_removing_emitted_diagnostics_fails_after_behavior_passes(self):
         workspace = self.prepare("build")

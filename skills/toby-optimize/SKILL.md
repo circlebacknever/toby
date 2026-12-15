@@ -25,15 +25,15 @@ Make working code faster or lighter, and keep only the changes a measurement sup
 5. When the code path has a stated latency or memory budget, measure its p95 and p99 under load, because averages hide tail spikes.
 6. Stop once the result meets the user's target or budget, or once the bottlenecks that the baseline showed are gone.
 
+For a cache, measure the same mix of reads and writes before and after. Calculate percentiles from all request times together. A hit rate alone can't predict tail latency.
+
 Open `toby-swd-hardening` for pool/concurrency limits and `toby-swd-observability` for metrics when adding a cache, queue, worker pool, or parallel fan-out.
 
 ## Report
 
-Give the numbers before and after, and the command you measured with. Mention what you didn't measure only when it could change the result, such as production data volume.
+Report the command and both measurements. Mention gaps that could change the result, such as production data volume.
 
 ## Performance design
-
-Think about cost while you design.
 
 - **Know what is expensive at design time.** When a fast option is as simple as a slow one, pick the fast one. In a hot loop, reuse memory, move work whose result doesn't change across iterations above the loop, and never block the loop on retries or I/O.
 - **Add complexity only on evidence.** Before you measure a slowdown, add performance complexity only when it is small and you hide it behind the module's interface. Treat a stated latency, memory, frame-time, or allocation budget as a required design input from the start.
@@ -41,7 +41,7 @@ Think about cost while you design.
 
 ## Brownfield Work
 
-Before adding a cache or batcher to existing code, search for nearby ones and report duplicated caching or batching at `file:line`. Preserve caller-visible errors, response bodies, logs, metrics, and status codes unless the user approves a behavior change.
+Look for existing caches, request batchers and batch jobs before adding one. Report duplicated work at `file:line`. Preserve caller-visible errors, response bodies, logs, metrics, and status codes unless the user approves a behavior change.
 
 ## Red flags
 

@@ -185,6 +185,67 @@ else
   pass dry-run "lists the conflicting files and exits 0"
 fi
 
+# Use a small local history so these checks also run from an exported checkout.
+HISTORY="$(cd "$TMP_ROOT" && pwd -P)/history"
+OLD="$TMP_ROOT/old"
+mkdir -p "$HISTORY/scripts" "$HISTORY/skills/toby-example/references"
+cp "$ROOT/scripts/install.sh" "$ROOT/scripts/skill_manifest.py" "$HISTORY/scripts/"
+cp "$ROOT/AGENTS.md" "$HISTORY/"
+printf 'Old skill\n' > "$HISTORY/skills/toby-example/SKILL.md"
+printf 'Original note\n' > "$HISTORY/skills/toby-example/references/note.md"
+# Isolate Git from a caller that started the test inside a hook.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+git -C "$HISTORY" init -q
+git -C "$HISTORY" add skills
+git -C "$HISTORY" -c user.name=Fixture -c user.email=test@example.invalid \
+  -c core.hooksPath=/dev/null -c commit.gpgsign=false commit -qm "Save the old skill"
+mkdir -p "$OLD/.codex"
+cp -R "$HISTORY/skills" "$OLD/.codex/"
+printf 'Updated skill\n' > "$HISTORY/skills/toby-example/SKILL.md"
+
+update_example() {
+  local home="$1"
+  shift
+  HOME="$home" CODEX_HOME="$home/.codex" bash "$HISTORY/scripts/install.sh" --tool codex "$@"
+}
+
+for change in missing copied checksum; do
+  edited="$TMP_ROOT/$change"
+  cp -R "$OLD" "$edited"
+  skill="$edited/.codex/skills/toby-example"
+  case "$change" in
+    missing) mv "$skill/references/note.md" "$TMP_ROOT/removed-note.md" ;;
+    copied) cp "$skill/SKILL.md" "$skill/references/copied.md" ;;
+    checksum) printf 'toby-example\t%064d\n' 0 > "$edited/.codex/.toby-manifest" ;;
+  esac
+  cp -R "$edited" "$edited-before"
+  status=0
+  out="$(update_example "$edited" 2>&1)" || status=$?
+  if [[ "$status" -ne 1 || "$out" != *"skill directory already exists"* ]] \
+    || ! diff -r "$edited-before" "$edited" >/dev/null; then
+    flunk safety "$change changed the target or allowed replacement"
+  else
+    pass safety "$change stopped the update before it wrote anything"
+  fi
+done
+
+cp -R "$OLD" "$TMP_ROOT/before-preview"
+out="$(update_example "$OLD" --dry-run)"
+if [[ "$out" == *"Source: $HISTORY"* && "$out" == *"matches revision"* && "$out" == *"toby-example/SKILL.md"* ]] \
+  && diff -r "$TMP_ROOT/before-preview" "$OLD" >/dev/null; then
+  pass dry-run "shows the selected checkout, old revision and changed paths without writing"
+else
+  flunk dry-run "preview changed files or omitted the source, revision or differences"
+fi
+if update_example "$OLD" >/dev/null \
+  && diff -r "$HISTORY/skills" "$OLD/.codex/skills" >/dev/null \
+  && diff "$HISTORY/AGENTS.md" "$OLD/.codex/AGENTS.md" >/dev/null; then
+  pass update "the complete older copy upgrades to the selected skills and guide"
+else
+  flunk update "the complete older copy did not upgrade"
+fi
+
 # --- 3. surrounding text in an instruction file survives ----------------------
 
 MERGE="$TMP_ROOT/merge"

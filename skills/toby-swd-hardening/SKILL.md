@@ -34,9 +34,9 @@ Bound every connection pool, worker pool, in-memory cache, and parallel fan-out.
 
 ## Auth
 
-Enforce authentication and authorization on the server for every entry point using the repo's middleware, and scope record lookups to the authenticated account or tenant. Deny the request whenever an auth check fails or throws. Write a test proving the server rejects signed-out requests, and seed two accounts to test that Account A can't read or mutate Account B's record.
+Use the server middleware to authenticate callers and check permissions at every entry point. Limit record lookups to the authenticated account or tenant. Deny the request whenever an auth check fails or throws. Write a test proving the server rejects signed-out requests, and seed two accounts to test that Account A can't read or mutate Account B's record.
 
-For inbound webhooks, verify the provider's signature on the raw request body with a constant-time comparison and check the timestamp window before parsing. Limit failed attempts per account and per IP on password, one-time-code, and reset-token endpoints (`references/logins.md`). Also limit sends per IP and per recipient on unauthenticated endpoints that send emails or SMS messages, and add other rate limits where the repo uses them.
+For inbound webhooks, verify the signature on the raw request body with a constant-time comparison. Check the timestamp window before parsing. Limit failed attempts per account and per IP on password, one-time-code, and reset-token endpoints (`references/logins.md`). On unauthenticated endpoints, limit email and SMS sends per IP and per recipient. Apply other rate limits where the repo uses them.
 
 ## Idempotent writes
 
@@ -45,7 +45,9 @@ Make writes safe to repeat in webhooks, queue consumers, scheduled jobs, money m
 - For status transitions, update conditionally on the prior status (`WHERE id = $1 AND status = 'open'`) and re-read the row when zero rows change.
 - For inserts, increments, or payments, save the caller's `idempotency key` or webhook event id under a unique constraint in the same transaction. Return the stored result when the key repeats with identical parameters, reject with `422` when parameters differ, and return `409` while the first request is running.
 - When runs or redeliveries can overlap before an email or external API call, claim the row with an expiring lease (`references/messages.md`). Pass the provider an `idempotency key` when the provider accepts one, and record the completed send afterward.
-- Test idempotency by sending the same request or message twice and asserting the side effect happened once.
+- Send the same request or message twice. Check that the effect happened once.
+- Simulate a lost reply after the provider accepts a write. Run the queued retry with the same key and provider. Verify one external effect and the saved receipt. Check that repeated timeouts stop at the limit.
+- Before switching providers, finish pending retries or route them to the original provider. A second provider may treat the same key as a new request.
 
 ## Concurrent writes
 
@@ -57,4 +59,4 @@ Two sequential writes check stale data handling but don't prove locking or race 
 
 ## Outbound calls
 
-Set an explicit timeout on every outbound HTTP, RPC, or SDK call (`toby-swd-errors`'s `references/backend-apis.md`), and never keep a database transaction or row lock open across an outbound call. When an outbound URL comes from user or webhook input, resolve the host and block loopback, private-network, link-local, and cloud-metadata IPs on the request and any redirect. Decide in the design whether the feature fails, degrades, or queues work when the downstream service is down, and test that path.
+Set an explicit timeout on every outbound HTTP, RPC, or SDK call (`toby-swd-errors`'s `references/backend-apis.md`). End transactions and release row locks before the call. For URLs from users or webhooks, resolve the host on the original request and every redirect. Block loopback, private-network, link-local, and cloud-metadata IPs. Decide how to handle an outage. Test whether the feature fails, offers limited service, or queues the work as planned.

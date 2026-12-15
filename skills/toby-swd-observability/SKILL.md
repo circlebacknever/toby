@@ -35,20 +35,22 @@ log.info("order.cancelled", order_id=order.id, user_id=user.id, refund_cents=ref
 
 ## The outcome log
 
-For an entry point that mutates state or calls an external service, emit one summary event on success and on failure. Include the operation, safe record ids, outcome, and `duration_ms`. Existing middleware can supply it only when its emitted fields identify the operation and relevant result. An access line with only method, URL, and status doesn't explain a failed business operation. Avoid a duplicate event when the existing event already supplies the required context.
+Log one summary event for each request or job that changes state or calls a service. Cover both success and failure. Include the operation, safe record ids, outcome, and `duration_ms`. Existing middleware can supply it only when its emitted fields identify the operation and relevant result. An access line with only method, URL, and status doesn't explain a failed business operation. Avoid a duplicate event when the existing event already supplies the required context.
 
 ## Other events
 
 - Log each outbound service call with the target, `duration_ms`, and status or error.
 - Log consequential decisions needed to explain an outcome, such as a fallback or retry exhaustion. Use bounded reason codes and counts, and avoid a line for every branch or loop iteration.
-- Log an unhandled error once with its stack trace at the handler that catches and responds to it (`log.exception`).
+- At the handler that responds to an unexpected failure, log the cause and stack trace once. Remove secrets and raw payloads from exception text and chained errors before they reach the log.
 - Inside a batch loop, rate-limit or sample item-failure logs under high volume, and log one summary line after the loop with `succeeded_count`, `failed_count`, and `duration_ms`.
 
 ## Diagnostic check
 
-When a changed operation needs production diagnostics, run a representative success and failure through the repo's existing test or local harness. Inject an external failure safely. Capture the emitted output through the configured formatter or exporter. Check that it identifies the operation, safe request or record context, outcome, and cause. Check relevant duration and retry fields, and confirm the output excludes secrets and raw payloads. A mock assertion that a logger method was called doesn't prove the fields are emitted.
+Run a success and a controlled failure through the real entry point. Capture what the configured formatter or exporter writes. Check the operation, safe context, outcome and cause of failure. Check duration and retry details when they apply. Use the same test for the behavior and logs when possible. A call to the logger can succeed while the formatter drops every field.
 
-Keep the command and observed evidence with the task's verification. Reuse the check for the behavior when it can capture the output too. If the formatter, exporter, or runtime isn't available, identify what you inspected and mark emitted diagnostics unverified. Don't claim that adding a logging call proves diagnostics work.
+For a queued retry, follow one request ID from the first timeout to the worker. Check the operation, provider, outcome, safe cause, duration, attempt number, and limit. Try both recovery and exhaustion. A worker must get the IDs from the message even in a fresh process.
+
+Search the output for test secrets and raw payloads. Include a failure whose message contains a fake credential. Record the command and what you saw. If you can't capture the output, say what you inspected and mark the diagnostics unverified.
 
 ## Redacted data
 
@@ -60,8 +62,8 @@ Match the metrics that sibling entry points record, ending metric names with the
 
 ## Alerts
 
-State which alert pages on-call when a new public entry point's error rate spikes, or list the missing alert with its metric and threshold as a follow-up. Before renaming a log event or metric, search the repo for alert and dashboard definitions (`*.rules.yml`, `monitors/`, Terraform), and test any event or metric that drives a paging alert.
+Name the alert that pages the on-call engineer when errors spike at each new public entry point. If one is missing, list its metric and threshold as a follow-up. Before renaming events or metrics, find the alerts and dashboards that use them (`*.rules.yml`, `monitors/`, Terraform). Test each event or metric that triggers a page.
 
 ## Traces
 
-When the repo uses OpenTelemetry or another tracer, propagate the trace context across calls and queues. Add manual spans only around slow internal steps that auto-instrumentation doesn't already wrap.
+Pass trace context through calls and queues when the repo uses OpenTelemetry or another tracer. Add manual spans only around slow internal steps that auto-instrumentation doesn't already wrap.

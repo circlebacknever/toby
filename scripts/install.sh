@@ -200,105 +200,6 @@ run() {
   fi
 }
 
-write_skill_manifest() {
-  local dest="$1"
-  local manifest
-  manifest="$(dirname "$dest")/.toby-manifest"
-  python3 - "$dest" "$manifest" <<'PY'
-import hashlib
-import sys
-from pathlib import Path
-
-dest = Path(sys.argv[1])
-manifest = Path(sys.argv[2])
-rows = []
-if dest.is_dir():
-    for skill in sorted(dest.glob("toby-*")):
-        if not skill.is_dir() or skill.is_symlink():
-            continue
-        digest = hashlib.sha256()
-        for path in sorted(skill.rglob("*")):
-            if path.is_file() and ".DS_Store" not in path.parts and "__pycache__" not in path.parts:
-                rel = path.relative_to(skill).as_posix().encode()
-                digest.update(rel + b"\0" + path.read_bytes() + b"\0")
-        rows.append(f"{skill.name}\t{digest.hexdigest()}")
-manifest.write_text("\n".join(rows) + ("\n" if rows else ""))
-PY
-}
-
-# Return 0 when the installed skill folder matches a symlink to the repo skill,
-# matches the repo skill contents, matches blobs in git history, or matches
-# the digest recorded in .toby-manifest.
-skill_is_unmodified() {
-  local repo_skill="$1"
-  local target="$2"
-  local manifest="$3"
-
-  if [[ -L "$target" ]]; then
-    [[ "$(readlink "$target")" == "$repo_skill" ]]
-    return
-  fi
-  if [[ ! -d "$target" ]]; then
-    return 1
-  fi
-  if diff -r -x .DS_Store -x __pycache__ "$repo_skill" "$target" >/dev/null 2>&1; then
-    return 0
-  fi
-  python3 - "$ROOT" "$target" "$manifest" <<'PY'
-import hashlib
-import subprocess
-import sys
-from pathlib import Path
-
-root = Path(sys.argv[1])
-target = Path(sys.argv[2])
-manifest = Path(sys.argv[3])
-
-files = [
-    path
-    for path in sorted(target.rglob("*"))
-    if path.is_file() and ".DS_Store" not in path.parts and "__pycache__" not in path.parts
-]
-if not files:
-    raise SystemExit(1)
-
-if manifest.is_file():
-    recorded = {}
-    for line in manifest.read_text().splitlines():
-        if "\t" in line:
-            name, digest = line.split("\t", 1)
-            recorded[name] = digest.strip()
-    expected = recorded.get(target.name)
-    if expected:
-        digest = hashlib.sha256()
-        for path in files:
-            rel = path.relative_to(target).as_posix().encode()
-            digest.update(rel + b"\0" + path.read_bytes() + b"\0")
-        if digest.hexdigest() == expected:
-            raise SystemExit(0)
-
-if (root / ".git").exists():
-    hashed = subprocess.run(
-        ["git", "-C", str(root), "hash-object", *[str(f) for f in files]],
-        capture_output=True,
-        text=True,
-    )
-    if hashed.returncode == 0:
-        checked = subprocess.run(
-            ["git", "-C", str(root), "cat-file", "--batch-check"],
-            input=hashed.stdout,
-            capture_output=True,
-            text=True,
-        )
-        if checked.returncode == 0 and all(
-            line.split()[1] == "blob" for line in checked.stdout.splitlines() if line.strip()
-        ):
-            raise SystemExit(0)
-
-raise SystemExit(1)
-PY
-}
-
 install_skills() {
   local dest="$1"
   run mkdir -p "$dest"
@@ -330,8 +231,8 @@ install_skills() {
     fi
   done
 
-  if [[ "$DRY_RUN" -eq 0 && "$LINK" -eq 0 ]]; then
-    write_skill_manifest "$dest"
+  if [[ "$DRY_RUN" -eq 0 ]]; then
+    python3 -B "$ROOT/scripts/skill_manifest.py" write "$dest"
   fi
 }
 
@@ -598,17 +499,13 @@ fi
 CONFLICTS=""
 
 check_skills() {
-  local dest="$1" skill target manifest
-  manifest="$(dirname "$dest")/.toby-manifest"
-  for skill in "$ROOT"/skills/toby-*; do
-    [[ -d "$skill" ]] || continue
-    target="$dest/$(basename "$skill")"
-    if [[ -e "$target" || -L "$target" ]]; then
-      if ! skill_is_unmodified "$skill" "$target" "$manifest"; then
-        CONFLICTS+="  skill directory already exists: $target"$'\n'
-      fi
-    fi
-  done
+  local dest="$1" report status=0
+  report="$(python3 -B "$ROOT/scripts/skill_manifest.py" check "$dest" "${RETIRED_SKILLS[@]}")" || status=$?
+  case "$status" in
+    0) printf '%s\n' "$report" ;;
+    1) CONFLICTS+="$report"$'\n' ;;
+    *) exit "$status" ;;
+  esac
 }
 
 check_instructions() {
@@ -625,7 +522,9 @@ for candidate in "${ALL_TOOLS[@]}"; do
   fi
 done
 
-if [[ -n "$CONFLICTS" && "$FORCE" -ne 1 ]]; then
+if [[ -n "$CONFLICTS" && "$FORCE" -eq 1 ]]; then
+  printf 'The following conflicts will be overridden by --force:\n%s' "$CONFLICTS"
+elif [[ -n "$CONFLICTS" ]]; then
   if [[ "$DRY_RUN" -eq 1 ]]; then
     printf '[dry-run] A real run would stop before writing anything, because of these files:\n%s' "$CONFLICTS"
     printf '[dry-run] Pass --force to replace the skill directories and add the Toby block to those files.\n'

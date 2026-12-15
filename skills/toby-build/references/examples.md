@@ -1,87 +1,94 @@
-# Worked cuts
+# Build examples
 
-These examples cut four kinds of feature into slices in a repo with orders, a members screen, a billing module, and a search path.
+These examples show how to turn a request into changes a user can try and tests that catch mistakes.
 
-## 1. Single entry point
+## 1. Order cancellation
 
 Request: "let people cancel an order from the account page."
 
-1. **Observable**: on the account page, clicking Cancel on an open order shows that order as `cancelled` without a reload.
-   - **Source**: the user said "cancel an order from the account page".
-   - **Check**: fails if the `e2e/orders.spec.ts` test "cancel from account page" finds the status still `open`, or if the existing `orders_list` suite fails.
+1. **Observable**: on the account page, clicking Cancel on an open order shows that order as `cancelled`.
+   - **Source**: the user said "cancel an order from the account page". The status display is `assumed`.
+   - **Check**: fails if the `e2e/orders.spec.ts` test "cancel from account page" finds a status other than `cancelled`, or if the existing `orders_list` suite fails.
 2. **Observable**: a POST to `/orders/:id/cancel` on an order already shipped returns 409 and leaves the order untouched.
-   - **Source**: the user said "no cancelling once it's out the door". The shipped-state check at `api/orders.ts:88` supports this criterion.
-   - **Check**: fails if `test_cancel_rejects_shipped` finds that the order changed.
+   - **Source**: `api/orders.ts:88` checks for shipped orders. The 409 response is `assumed`.
+   - **Check**: fails if `test_cancel_rejects_shipped` gets a status other than 409 or finds that the order changed.
 3. **Observable**: cancelling someone else's order returns 404.
    - **Source**: `api/orders.ts:31` runs this ownership check on every other order route.
-   - **Check**: fails if `test_cancel_scopes_to_owner` gets any 2xx.
+   - **Check**: fails if `test_cancel_scopes_to_owner` gets a status other than 404.
 
-Slices: one slice, `a user can cancel an open order from the account page`. The user sees criterion 1 on the account page, and the caller sees criteria 2 and 3 at the cancel route.
+One slice covers the button and the cancellation request. At `screens/Account.tsx:88`, show `<CancelOrderButton order={order} />` for each open order. Register `router.post('/orders/:id/cancel', cancelOrder)` at `api/routes.ts:142`.
 
-Wiring: `api/routes.ts:142` registers `router.post('/orders/:id/cancel', cancelOrder)`, and `screens/Account.tsx:88` renders `<CancelOrderButton order={order} />` for each open order.
+The account page and orders API already exist. Reuse the ownership check at `api/orders.ts:31`. This change is tactical. Give each criterion one line in chat and continue.
 
-Stops: tactical work states each criterion on one line in chat and continues. The orders module, its API boundary, and the account page already exist, and the sibling routes in `api/orders.ts` run the ownership check at `api/orders.ts:31`.
-
-## 2. Two screens
+## 2. Team invites
 
 Request: "users should be able to invite a teammate and see the invite pending."
 
 1. **Observable**: submitting an email on the members screen shows that address in a Pending list without a reload.
-   - **Source**: the user said "see the invite pending".
+   - **Source**: the user said "see the invite pending". The immediate update is `assumed`.
    - **Check**: fails if `pnpm e2e invites.spec.ts -g "invite shows up as pending"` finds the address missing or needing a reload.
 2. **Observable**: the invited address receives one invite email with a link that opens the accept screen.
-   - **Source**: the user said "invite a teammate".
-   - **Check**: fails if `test_invite_email_link_opens_accept` finds zero or two emails.
+   - **Source**: the user said "invite a teammate". Delivery by email and the accept link are `assumed`.
+   - **Check**: fails if `test_invite_email_link_opens_accept` doesn't find exactly one email or the link fails to open the accept screen.
 3. **Observable**: opening a used or expired link shows an expired state and doesn't create an account.
-   - **Source**: the user said "once I resend, the first link should be scrap".
-   - **Check**: fails if `test_expired_link_creates_no_account` finds a new account.
+   - **Source**: `assumed`. Confirm the rules for reuse and expiry before implementing access checks.
+   - **Check**: fails if `test_expired_link_creates_no_account` finds a new account or misses the expired state.
 4. **Observable**: the members list still renders for an org without pending invites.
    - **Source**: `tests/members/list.test.ts` defines the current list output.
    - **Check**: fails if any existing test in `pnpm test members` fails or had to change.
 
-Slices: first `invite shows up as pending`, then `the invite email opens the accept screen`. The admin sees criteria 1 and 4 on the members screen, and the invitee sees criteria 2 and 3 in the invite email and accept route.
+The invite crosses two screens, so the work is strategic. At stop 1, show the criteria and both slices. Offer to write the plan at `docs/plans/members/team-invites/`.
 
-Wiring: slice one connects at `screens/Members.tsx:210` through `<InviteForm onSubmit={createInvite} />`, and slice two connects at `jobs/index.ts:17` through the `invite.created` subscription.
+1. Show the pending invite on the members screen. Connect `<InviteForm onSubmit={createInvite} />` at `screens/Members.tsx:210`. Check criteria 1 and 4.
+2. Send the invite email and open the accept screen from its link. Subscribe to `invite.created` at `jobs/index.ts:17`. Check criteria 2 and 3.
 
-Stops: this flow crosses two screens, so the work is strategic. At stop 1, show the criteria, the slice names, and the plan's path (`docs/plans/members/team-invites/`), and offer to write the plan there.
+Every merge to main deploys the app. Keep `team-invites` off by default. Test the first slice with the flag on. Enable it after the second slice ships and remove it after rollout. For a similar plan, open `toby-swd-plan` and read `references/example.md`.
 
-Main deploys on every merge, so slice one ships behind the release flag `team-invites` (off by default) and runs its checks with the flag on. The flag turns on after slice two ships, and a follow-up step removes the flag after rollout. `toby-swd-plan`'s `references/example.md` shows the full plan.
-
-## 3. Greenfield subsystem
+## 3. Seat billing
 
 Request: "we need usage metering so we can bill by seat next quarter."
 
-The user first ran an experiment for the dashboard layout, and this build replaces the experiment code while keeping the chosen layout. The repo doesn't have a metering module, counter storage, or a billing endpoint, so the work is strategic.
+The user chose a dashboard layout after an experiment. Keep that layout and replace the prototype code. The repo doesn't have a metering module, counter storage, or a billing endpoint, so the work is strategic.
 
 1. **Observable**: an admin opening the usage page for a workspace sees the seat count as of the last completed day.
-   - **Source**: the user said "so we can bill by seat".
-   - **Check**: fails if `test_usage_page_shows_completed_day_count` finds that the page shows a partial day.
+   - **Source**: the user said "so we can bill by seat". Using the last full day is `assumed`.
+   - **Check**: fails if `test_usage_page_shows_completed_day_count` finds a count different from the last completed day's total.
 2. **Observable**: adding and removing a seat on the same day counts it once for that day.
-   - **Source**: the user said "someone joining and leaving shouldn't double-bill them".
-   - **Check**: fails if `test_seat_churn_counts_once` finds a count of two.
+   - **Source**: `assumed`. Confirm how to count a partial day before implementing the billing rule.
+   - **Check**: fails if `test_seat_churn_counts_once` finds a count other than one.
 3. **Observable**: a workspace without activity returns a row with a count of zero.
    - **Source**: `billing/invoice.ts:52` throws on a missing day row.
-   - **Check**: fails if `test_idle_workspace_returns_zero` finds a missing row.
+   - **Check**: fails if `test_idle_workspace_returns_zero` finds a missing row or a nonzero count.
 
-Before creating a second new file in greenfield work:
+Choose the design before you add a second file.
 
-- Extend the two closest repo patterns: `billing/` for money-adjacent modules and `jobs/revenue_rollup.ts` for daily aggregation.
-- Design the module boundary once with `toby-swd-modules` and `toby-swd-interfaces`, exposing `seatCountForDay(workspace, date)` and hiding the storage layout.
+- Follow the billing code in `billing/` and the example in `jobs/revenue_rollup.ts` for daily totals.
+- Use `toby-swd-modules` and `toby-swd-interfaces` to design `seatCountForDay(workspace, date)`. Callers can get the count without knowing how the app stores it.
 - Use `seat` for a billed person, matching the user's words, and list that term as an assumption.
 
-Slices: first `the CLI reports a day's seat count` (`bin/usage show --workspace X --date Y`), then `the usage page shows it`. The CLI gives slice one a command a person can run end to end before the UI exists.
+In the first slice, run `bin/usage show --workspace X --date Y` to check the count for one day. In the second, show the same count on the usage page.
 
-## 4. Existing behavior
+## 4. Product search
 
 Request: "the search should match on SKU as well as product name."
 
-1. **Observable**: searching a full SKU returns that product first.
-   - **Source**: the user said "the search should match on SKU as well".
-   - **Check**: fails if `test_full_sku_ranks_first` finds any name match ranked above it, or if the existing `search_ranking` suite fails.
-2. **Observable**: a query matching a name and a different product's SKU returns the name match first.
-   - **Source**: the request doesn't specify tie-breaking, so this criterion keeps the name-first order in `search_ranking`, marked `assumed`.
-   - **Check**: fails if `test_name_match_outranks_foreign_sku` ranks the SKU match first.
+1. **Observable**: a full SKU match appears once, even when the product name also matches.
+   - **Source**: the user said "match on SKU as well as product name". Exact SKU matching and duplicate removal are `assumed`.
+   - **Check**: `test_full_sku_match` fails if the product is missing or repeated.
+2. **Observable**: preserve the order of name matches and append the SKU match only if absent.
+   - **Source**: `assumed`. Keep the name order covered by `search_ranking`. The user didn't say which product should come first when one name matches another product's SKU.
+   - **Check**: run `search_ranking` and compare the ordered product IDs with every row below. Any difference fails.
 
-Slices: one slice, `search matches a full SKU`, which the caller invokes at `search/query.ts:60`.
+| Query | Name matches | Full SKU match | Expected IDs |
+| --- | --- | --- | --- |
+| `Kite` | A | none | A |
+| `B42` | none | B | B |
+| `K7` | B, C | A | B, C, A |
+| `C9` | C, D | C | C, D |
+| `unknown` | none | none | none |
 
-Stops: tactical work states each criterion on one line in chat and continues. If the user wants SKU matches ranked above name matches, one edit to `rankResults` changes that order.
+Keep the ranking rule in `rankResults`. The search at `search/query.ts:60` calls it for all five cases. This tactical change takes one slice.
+
+If all five cases pass, explain the result in terms of a search the user can try.
+
+> Search for `K7`. Products B and C still appear first because their names match. Product A now appears after them because its SKU is `K7`. I checked all five searches, including one where the same product matches twice and appears once.

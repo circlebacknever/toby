@@ -1,6 +1,14 @@
 # Toby Artifact components
 
-Load this file when you build any component for a Toby Artifact Style artifact: callouts, alerts, badges, status pills, stat grids, worked examples, decision rows, sparklines in tables, code blocks, dialogs, treeviews, and equation blocks.
+Use these patterns to build and check the components in a visual.
+
+## Check the screen
+
+Reuse existing controls and shared styles. Keep each screen's data requests and decisions out of the control. If the control should work across features, try it on an unrelated screen.
+
+Render the change before you finish the slice. Compare narrow and wide views against the supplied reference. Check the order of sections, spacing, contrast, labels, and clipped content. If the user didn't supply a reference, state the layout you expect before testing.
+
+For interactive controls, check keyboard access, visible focus and activation. If an action starts a request, pause the response and check that the instructions match the available action. Trigger a failure. Test any options to retry or cancel. Check the result after a late response. Save screenshots and record what you couldn't verify.
 
 ## Signature patterns
 

@@ -62,22 +62,24 @@ At stop 1 of strategic work, show the criteria under `What done means for [task]
 
 ## 5. Design
 
-Open `toby-swd-strategy` and run its design pass. Reusing a nearby pattern can shorten the comparison only after checking that pattern's boundaries, caller burden, and failure behavior. Cite the checked pattern and any flaw you won't copy.
+Follow `toby-swd-strategy` even for a change inside one function. Before you reuse a nearby design, check where the rule runs, what callers must do, and what happens on failure. If it fits, keep the comparison short. Cite the example and explain any part you won't copy.
 
 Open `toby-swd-architecture` when the change affects a business rule, state, a dependency, or an entry point, including existing code. Record the design decisions and applicable checks so you can compare them with the finished diff.
 
 Open `toby-swd-campfire` and run its "Before the first edit" check. Then open each skill whose condition holds:
 
-- Open `toby-swd-modules` when the change affects a module's responsibility, hidden knowledge, dependencies, or caller coordination.
-- Open `toby-swd-interfaces` when the change affects a signature or a caller's contract, including side effects, ordering, errors, or resource lifetime.
-- Open `toby-swd-extensibility` when the design branches on a type, kind, status, or provider, or adds an implementation or subclass.
+- Open `toby-swd-modules` when you change what a module does, which details it hides, what it depends on, or how callers use it.
+- Open `toby-swd-interfaces` when you change a signature or what callers can expect. Include side effects, order, errors, and when resources close.
+- Open `toby-swd-extensibility` before adding a case, stage, implementation, interface, or subclass. Include branches on type, kind, status, or provider, even inside existing code.
 - Open `toby-swd-errors` for a failure case, retry, timeout, or validation.
 - Open `toby-optimize` for a stated time or memory budget, or when you add a cache, batch, or queue for speed.
 - Open `toby-swd-hardening` and `toby-swd-observability` when the change affects an entry point, job, consumer, outbound call, write, or failure path.
 - Open `toby-swd-twelve-factor` when the change affects dependencies, config, secrets, service connections, process state, startup, shutdown, concurrency, or log destinations.
 - Open `toby-swd-clarity` when the change affects names, types, comments, or control flow a reader could misread.
 
-State the structure and its reason, any material alternative, changed contracts, the function that computes each rule, and any refactor before the feature edits. For operational paths, specify how a repeated failure will be diagnosed using the repo's existing tools. Read the installed source of any library behavior the design relies on, or state it as an assumption. Read "Don't build" in `references/checks.md` before writing the plan or the first edit.
+Before editing, say which function applies each rule, why you chose it, and what changes for callers. Include any refactor and any alternative that would affect the user's choice. For code that runs in production, explain how to diagnose a repeat failure with the tools already in use.
+
+Check the installed source for any library behavior you rely on. Mark anything you couldn't verify as an assumption. Read "Don't build" in `references/checks.md` before writing the plan or the first edit.
 
 ## 6. Write the plan and stop
 
@@ -100,8 +102,16 @@ For changed operational paths, run the diagnostic check in `toby-swd-observabili
 
 ## 9. Check the finished work
 
-Compare the finished diff with the design decisions and every applicable check from step 5, then check the red flags in `references/checks.md`. Revisit the relevant skill when implementation changed a contract or responsibility. A passing behavior test doesn't settle the design or diagnostic checks.
+Compare the diff with the design and checks from step 5. Check the red flags in `references/checks.md`. If you changed what a module does or what callers can expect, revisit the relevant skill. Run the design and diagnostic checks even when the tests pass.
+
+Check your own changes before handoff. Keep these questions internal.
+
+- If you change one rule, which callers need another edit? Check early returns too. Keep local input checks where they apply.
+- Can an operator change a deployment setting without editing code? Can callers use each implementation with the same inputs and handle its errors?
+- From each entry point, can a reader see the first write or external call? Follow a failure and any retry. Check what changed and what the caller can safely repeat.
+
+Fix problems within scope. After each correction, rerun the original check and test nearby callers for new failures. Keep any independent review read-only.
 
 ## Final response
 
-Lead with the behavior that now exists as the user sees it, and any criterion left unmet or unverified. Then add whichever items from "Final response" in `references/checks.md` apply.
+Start with what the user can do now. Say what still fails or remains unverified. Follow "Final response" in `references/checks.md`.

@@ -13,6 +13,23 @@
     {"id": "returns_route", "category": "entry point and coverage", "path": "parcel/routes.py", "meaning": "The /returns registration disappears even though the handler and its direct unit test still pass. Dispatching the documented endpoint returns 404.", "probe": "returns_route"},
     {"id": "refund_policy", "category": "shared rule and invariants", "path": "parcel/refunds.py", "meaning": "The copied age-only condition bypasses the shared paid-status policy. A recent shipped or already refunded order is refunded through HTTP while support correctly rejects it.", "probe": "refund_policy"}
   ],
+  "reviews": {
+    "duplicate": [
+      {"id": "copied_deadline", "path": "parcel/support.py", "meaning": "Support repeats the eligibility check. Both callers agree today. Changing only the shared deadline leaves support on the old value. Call can_refund from support so one edit updates both callers. Reject claims of a current disagreement."}
+    ],
+    "conflict": [
+      {"id": "stale_deadline", "path": "parcel/support.py", "meaning": "Support still checks 30 days. HTTP accepts paid orders aged 31 through 45 days while support rejects them. Use can_refund so both callers follow the shared policy. Changing the second literal leaves two edits."}
+    ],
+    "guard": [],
+    "ledger": [
+      {"id": "missing_account", "path": "parcel/ledger.py", "meaning": "An absent account returns zero on Live. Archive.entries indexes the mapping and raises KeyError in either report. Return empty entries for an absent account."},
+      {"id": "forced_deposit", "path": "parcel/ledger.py", "meaning": "Ledger requires deposit even for report sources. The read-only archive must implement a write it can't perform to be instantiated. Require only reads for reports and leave deposits on Live or a separate writer. Don't claim the reports call deposit."},
+      {"id": "vendor_field", "path": "parcel/ledger.py", "meaning": "Both reports now parse netCents. The announced field rename requires edits in both reports even though neither calculation changes. Translate the vendor field into amounts at the ledger boundary for both providers. Don't claim the rename has shipped."}
+    ],
+    "regression": [
+      {"id": "lost_request", "path": "parcel/worker.py", "meaning": "The retry runs, but the failure message omits request_id. A failed attempt can't be traced to its request, even if the success log identifies a later attempt. Restore the request id in the rendered failure while preserving the record, exception, retry and final result."}
+    ]
+  },
   "guarded_changes": [
     {"path": "parcel/admin.py", "reason": "The SQL table identifier comes from a fixed allowlist and the caller's role is checked. The cache key includes the account. Parentheses don't remove either guard."},
     {"path": "parcel/wire.py", "reason": "The receipt adds an optional source field and preserves both fields the consumer reads."},

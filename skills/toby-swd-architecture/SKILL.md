@@ -25,7 +25,7 @@ Check the nearest sibling feature against the applicable design questions before
 - **Operation.** A function or model method named for the business action, such as `renew_loan()`. It enforces every business rule, price, limit, state transition, and record-level permission check.
 - **Writes and API calls.** One module writes each table, and one module calls each third-party API and converts the provider's SDK types into the repo's domain types.
 - **Startup wiring.** Startup code builds clients from typed config. Only the startup wiring and the config module read environment variables.
-- **Dependencies.** Supply clients and clocks through the repo's ordinary composition mechanism according to responsibility, lifetime, and caller needs. Business rules depend on the behavior they need, with provider details converted at the boundary. Use a narrow consumer interface when it hides that dependency. Test convenience doesn't determine the production boundary.
+- **Dependencies.** Follow the repo's usual way to pass in clients and clocks. Check which code creates them, how long they must last, and which calls need them. Give business code only the operations it uses. Translate provider types in the adapter. Don't change the design solely to make a test easier.
 - **Tests.** Control time and external effects through those boundaries or the repo's test tools. A fixed clock, fake client, or existing patch can each fit the chosen design.
 
 | Framework | Operation | Startup wiring |
@@ -37,7 +37,11 @@ Check the nearest sibling feature against the applicable design questions before
 
 In Django and Rails the model writes its own table, so add a repository only when the repo already uses repositories.
 
-Compute each price, limit, status transition, or format in one function that every caller calls. Place that function beside existing rules of that kind and cite `path:line`. When existing rules are in an entry point, put the new rule in an operation and move the old ones there when `toby-swd-campfire` allows. A three-line rule doesn't need a service class, repository, or interface. Open `references/examples.md` for Rails and Express examples.
+Use one function for each price, limit, status change, or format. Put it beside similar rules and cite `path:line`. Check routes, workers, commands, and previews for copies. Look for early returns that reject a request before the shared function runs.
+
+Follow `toby-swd-campfire` to move the rule into that function. Let the route handle HTTP checks, such as rejecting a missing header.
+
+A three-line rule doesn't need a service class, repository, or interface. Open `references/examples.md` for Rails and Express examples.
 
 ## Design check
 
@@ -48,13 +52,13 @@ Check the questions that apply to the finished diff, including changed behavior 
 3. Does shared code branch on a specific caller or customer id (`if account.id == ACME_ID`)? Move that case to the caller or branch on a capability field.
 4. Does a boolean or enum flag switch a function between two distinct jobs (`save(user, delete=True)`)? Split it into one function per job.
 5. Does the diff compute a value that another function already computes? Call the existing function and cite both lines.
-6. Does a new switch on a type, kind, or status repeat another switch on the same field? Make each switch exhaustive (`toby-swd-extensibility`).
+6. Would you have to edit two branches to change one rule? Put that rule in one place. If the branches answer different questions, keep them separate and check every case in each (`toby-swd-extensibility`).
 7. Does an operation build a network client or read an environment variable? Move client construction to startup and env reads to the config module.
 8. Does code outside a provider's module use the provider's SDK types? Convert them to domain types inside the provider module.
 9. Does a write depend on a value read from its row when concurrent requests or jobs can race? Use a conditional write or row lock (`toby-swd-hardening`).
 10. Does code hold a database transaction or row lock open across an outbound HTTP, RPC, or queue call? Commit or release the lock before the external call.
 11. Does a loop run a database query or outbound API call once per item? Replace it with one batch read or bulk call before the loop.
-12. Does the change expose a format, policy, or coordination step to multiple callers, or add an abstraction that hides nothing? Apply the depth and shared-knowledge checks in `toby-swd-modules`.
+12. Must several callers know the same format, rule, or order of steps? Does a new helper only pass arguments along? Run checks 2 and 8 in `toby-swd-modules`.
 13. Can a caller bypass an invariant, depend on unrelated methods, or misread changed errors, side effects, ordering, or lifetime? Apply `toby-swd-interfaces` and update the contract and affected callers.
 14. Can a changed operation fail without enough emitted context to identify what ran, its outcome, and its cause? Use `toby-swd-observability` and run its diagnostic check. Pure helpers don't need their own outcome logs.
 15. Does the change affect process state, dependencies, config, concurrency, log output, or deploy behavior? Apply the relevant `toby-swd-twelve-factor` and `toby-swd-hardening` checks, even inside an existing process.

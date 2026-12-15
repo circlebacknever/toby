@@ -6,8 +6,8 @@ Read "Don't build" before writing the plan or the first edit, and read "Red flag
 
 Build none of these unless a criterion requires it and quotes the user or the ticket as its Source. Never write a criterion yourself to allow one. When one ships anyway, state the entry and the criterion that allowed it.
 
-- A setting, hook, or extension point that one call site reads and that stays at its default. A release flag that a later slice removes doesn't count.
-- An interface or adapter whose methods only forward calls while hiding no provider contract, invariant, or caller obligation. A boundary that hides a current dependency can justify one implementation.
+- A setting or hook added for an imagined future use. A deployment setting can have one caller. A temporary release flag can stay off until a later slice ships.
+- An interface or adapter that only passes arguments along. Even with one provider, an adapter can handle setup, enforce a rule, or translate errors for callers.
 - Error handling for a state that the types or an earlier check already rule out.
 - A migration, rename, or reorganization that the criteria don't ask for.
 - Performance work without a measured baseline.
@@ -15,6 +15,7 @@ Build none of these unless a criterion requires it and quotes the user or the ti
 
 Include these items in the change:
 
+- For each new value, say who changes it. Follow `toby-swd-twelve-factor` for settings an operator changes between deployments. Keep business rules in the operation and provider formats in the adapter.
 - Work the request implies, such as the docs, config, and old code that a migration replaces. Put each item in the plan so the user can reject it before the build.
 - Diagnostics and operational safeguards that changed behavior needs. State why a metric, alert, or shutdown hook applies, and record any actual blocker.
 - A defect you found in the touched path while building, with its `file:line` in the plan.
@@ -26,6 +27,7 @@ Include these items in the change:
 Check the finished work against each problem below, fix what you can before the handoff, and report any remaining problem at `file:line`.
 
 - The handoff reports a criterion met, but its check never reached the changed lines, or nobody watched its test fail before the change.
+- A change to a setting never reaches the client, invalid config reaches the first request, or diagnostics expose a secret.
 - The unit tests pass, but the code doesn't register the route, job, or UI entry point.
 - A signature changed without listing its callers, as "Brownfield Work" in `toby-swd-interfaces` requires.
 - The change calls an external symbol whose installed source nobody read or cited in the repo.
@@ -37,11 +39,10 @@ Check the finished work against each problem below, fix what you can before the 
 
 ## Final response
 
-After the result, state the material design reason and the checks that ran, including diagnostic output you inspected. Add these items when they apply:
+Explain why the change matters with one example from the code. Say what you ran and what you saw, including any logs you checked. Keep routine design questions out of the reply.
 
-1. Each criterion that's unmet, or each slice that's not done, with what blocked it.
-2. Each assumption the user might want changed, and any decision the next slice needs.
-3. Each step you couldn't run, with what blocked it.
-4. Each problem you noticed outside the request and didn't fix, at `file:line`.
+> The web route and nightly job now use the same refund deadline. Changing it in one function updates both. I tested an order one day past the deadline. Both paths rejected it before issuing a refund.
 
-Leave out repeated progress history. Keep the evidence and reason short enough for the user to assess the change.
+If a step, check, or slice remains unfinished, explain what blocked it and which requirement it affects. State any assumptions the user might want to change and any decision needed for the next slice. Cite `file:line` for problems outside the request that you left unchanged.
+
+Read the reply once. Can the user tell what changed, why, and how you checked it? Cut repeated progress updates.

@@ -9,9 +9,9 @@ description: >-
 
 # Toby SWD Campfire
 
-Leave each file the change touches easier to change than you found it. Make the change easy before the first edit, and check the design after the tests pass.
+If the current code makes the feature hard to add, simplify it first. Check the design again after the tests pass.
 
-When the user asked for the smallest diff, avoid unrelated refactors. Keep the boundary or invariant repair necessary for the requested behavior. Run the design check and list optional cleanup separately. A shortcut allowed by `toby-swd-strategy` needs its stated reason.
+When the user asked for the smallest diff, avoid unrelated refactors. Still move or repair a rule when the requested behavior depends on it. Run the design check and list optional cleanup separately. A shortcut allowed by `toby-swd-strategy` needs its stated reason.
 
 ## Before the first edit
 
@@ -21,18 +21,18 @@ Ask what the code would look like if it had been designed for this change. When 
 - a business rule computed inside an entry point that this change must edit or reuse
 - a branch you would have to hunt for across multiple files, or a misleading name in the touched path
 
-Run that refactor as its own step before the feature edit when all three hold:
+Find every caller that applies the rule, including files you didn’t expect to edit. If copies disagree, check which behavior the user expects. Keep corrections separate from the move.
 
-- It stays inside the files the change edits anyway, plus at most one new module for a rule moved out of an entry point.
-- You state it before the first edit in the design block or plan.
-- Existing tests or a new test that locks in today's behavior (`toby-swd-testing`) cover the moved code, and serialized field names, caught exceptions, transactions, and metric keys stay unchanged.
-
-Run the tests after the refactor and before the feature edit without altering any test assertion. When the refactor exceeds the scope above, list it as a follow-up at `file:line` with its cost and what it simplifies. Skip this step in generated or vendored files.
+1. State the refactor in the design or plan. Limit it to affected files and at most one new module for a rule moved out of an entry point. Skip generated and vendored files.
+2. Run tests for the current behavior or add them with `toby-swd-testing`. Preserve stored and transmitted fields, caught exceptions, transactions, and metric keys.
+3. Refactor the code. Run the same tests with the same assertions before adding the feature.
 
 ## After the tests pass
 
-Run the applicable design questions in `toby-swd-architecture` on the finished diff, including the module, interface, invariant, and operational questions. Fix what the requested behavior requires and rerun the affected checks. Fix every wrong comment, dead branch, or misleading name in changed lines. List optional cleanup outside those lines as a follow-up at `file:line`. In a planned build, update the plan before a design-check repair. A repair required for correctness stays part of the task.
+Check the diff against `toby-swd-architecture`. Check what each module does, what callers rely on, which rules must always hold, and how the code runs in production.
+
+If you're following a plan, update it before making repairs. Fix what the requested behavior requires. Correct wrong comments, dead branches, and misleading names in changed lines. Rerun the affected checks. List optional cleanup separately at `file:line` with its cost and benefit.
 
 ## Report
 
-List each refactor and design-check fix at `file:line`, with one line stating what the next change no longer has to touch.
+For each refactor or repair, cite `file:line` and explain what gets easier. For example, “Changing the refund deadline now takes one edit in `refunds.py:28`. The route and worker both call that function.”

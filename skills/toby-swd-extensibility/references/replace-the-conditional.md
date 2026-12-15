@@ -1,10 +1,10 @@
-# Replace the Growing Conditional
+# Choosing a pattern
 
----
+Check which parts of the code would need to change for the next case.
 
-## Option 1. Move the branch onto the type
+## One rule
 
-A new requirement says that deleted users render as `"[deleted]"`.
+Show `[deleted]` everywhere the app displays a deleted user’s name.
 
 ```python
 def display_name(user):
@@ -13,128 +13,74 @@ def display_name(user):
     return f"{user.first} {user.last}"
 ```
 
-Every caller that formats a name now depends on this branch, and each new user state (banned, system, unverified) adds another branch. Move the branch onto `User`:
+If every screen calls `display_name`, change that function. If `User` already has a method for displaying names, use that method everywhere. A second function that only calls the first gives readers another place to look.
 
-```python
-def display_name(user):
-    return user.display_label()
+## One choice
 
-class User:
-    def display_label(self):
-        if self.deleted:
-            return "[deleted]"
-        return f"{self.first} {self.last}"
-```
-
-The branch is now in one method, next to the data it reads. You can remove repeated `None` checks the same way by returning a stand-in guest object with the same methods as `User`.
-
----
-
-## Option 2. Data-driven dispatch
-
-When each branch picks a small behavior based on one field, such as `file.kind`, replace the `if` chain with a lookup map:
+Every preview accepts the same `file` argument. With `Record<FileKind, ...>`, TypeScript reports a missing preview when you add a file type.
 
 ```tsx
-const PREVIEWS: Record<FileKind, FC<{ file: FileMeta }>> = {
+const previews: Record<FileKind, FC<{ file: FileMeta }>> = {
   pdf: PdfPreview,
   csv: CsvPreview,
   image: ImagePreview,
-};
+}
 
-function renderPreview(file: FileMeta): ReactNode {
-  const Preview = PREVIEWS[file.kind] ?? UnknownPreview;
-  return <Preview file={file} />;
+function FilePreview({ file }: { file: FileMeta }) {
+  const Preview = previews[file.kind]
+  return <Preview file={file} />
 }
 ```
 
-Adding a file kind adds one map entry, and `Record<FileKind, ...>` makes a missing entry a compile error. When a second map on `kind` computes an icon, type it as `Record<FileKind, ...>` so the compiler checks both maps.
+Icons and previews can change separately. Give each its own table with an entry for every file type. Check for unknown file types when you read the request, before you use either table.
 
----
+Use the tools your framework provides for platform differences. In React Native, use `Platform.select` for styles or separate `.ios.tsx` and `.android.tsx` files for different components.
 
-## Option 3. Tagged union with an exhaustive switch
+## Different inputs
 
-When each branch reads different fields, use a tagged union and an exhaustive `switch`:
+An insert needs text. An erase needs a count. A switch lets TypeScript check which field you can read in each case. If you add an edit without handling it, the call to `assertNever` fails to compile.
 
 ```ts
-type DomainEvent =
-  | { kind: "click"; x: number; y: number }
-  | { kind: "key"; code: string }
-  | { kind: "paste"; text: string };
+type Edit =
+  | { kind: "insert", text: string }
+  | { kind: "erase", count: number }
 
-function assertNever(x: never): never {
-  throw new Error(`unhandled: ${JSON.stringify(x)}`);
-}
-
-function reduce(state: State, e: DomainEvent): State {
-  switch (e.kind) {
-    case "click": return placeMarker(state, e.x, e.y);
-    case "key":   return applyKey(state, e.code);
-    case "paste": return insertText(state, e.text);
-    default:      return assertNever(e);
+function applyEdit(state: State, edit: Edit): State {
+  switch (edit.kind) {
+    case "insert": return insertText(state, edit.text)
+    case "erase": return eraseLast(state, edit.count)
+    default: return assertNever(edit)
   }
 }
-```
 
-When you add a variant to `DomainEvent`, the `default` arm fails to compile until you handle the new `case`.
-
----
-
-## Option 4. Polymorphism
-
-When each case keeps its own private state or dependencies, give each case a class behind a shared interface:
-
-```ts
-interface Gateway {
-  charge(payment: Payment): Promise<ChargeResult>;
-  refund(chargeId: string): Promise<RefundResult>;
-}
-
-class StripeGateway implements Gateway {
-  // stores the Stripe SDK client, API key, and retry policy
-}
-
-class LegacyBankGateway implements Gateway {
-  // stores a SOAP client, client cert, and nightly batch file
-}
-
-const gateway: Gateway = GATEWAYS[config.gatewayName];
-```
-
-Use polymorphism when you keep adding cases that hold distinct state or clients, and use a lookup map (Option 2) for small stateless branches.
-
----
-
-## Option 5. Registry
-
-Use a runtime registry only when external plugins or independently loaded modules must add cases without editing a central file:
-
-```ts
-const HANDLERS = new Map<string, MessageHandler>();
-
-export function registerHandler(type: string, handler: MessageHandler): void {
-  HANDLERS.set(type, handler);
-}
-
-export function dispatch(message: InboundMessage): Promise<void> {
-  const handler = HANDLERS.get(message.type);
-  if (!handler) throw new UnknownMessageType(message.type);
-  return handler.handle(message);
+function assertNever(_value: never): never {
+  throw new Error("Unsupported edit")
 }
 ```
 
-Each handler module calls `registerHandler` at startup, so the dispatcher never imports them. Because registration hides call targets and depends on module load order, reserve it for third-party plugins.
+## Ordered steps
 
----
+Trim the label and wrap it to fit the printer. Older printers also need characters like `ß` converted to `ss` before the line breaks are calculated. Choose the steps once per printer. Each step takes text and returns text.
 
-## Frontend examples
+```python
+def format_label(text, steps):
+    for step in steps:
+        text = step(text)
+    return text
 
-- **Status to component:** replace a `switch (status)` in render with a `Record<Status, FC>` lookup map.
-- **Growing variant prop:** when `<Button variant="...">` gains variants every quarter, map `variant` to a style object or split into purpose-named components.
-- **Schema form fields:** map `field.type` to an input component in a lookup object and keep the switch out of JSX.
-- **Platform branches:** replace scattered `Platform.OS === "ios"` checks with `Platform.select({ ios, android })` in one module or `.ios.tsx` / `.android.tsx` files.
 
-## Backend examples
+standard = (trim, wrap)
+legacy = (trim, transliterate, wrap)
+```
 
-- **Provider adapters:** give `Gateway`, `StorageDriver`, and `Notifier` one interface and one class per provider, selected from config at startup.
-- **Message handlers:** use a lookup map for a fixed set of message types, and a registry only when handlers ship in separate packages.
-- **Wire payloads:** validate a tagged payload once at the entry point, then dispatch it with an exhaustive switch.
+Test both formats with `ß` at the end of a line. The extra character can change where the line breaks. Keep printer checks out of `wrap`. If all printers use the same two steps, write `wrap(trim(text))`.
+
+## Payment providers
+
+Checkout calls `authorize` to ask whether the provider will allow a payment. Choose the provider at startup. Translate each provider’s errors into the errors checkout already handles. Run the same approval, decline, and timeout tests for both providers.
+
+Suppose only the account that authorized a payment can collect or cancel it. Return an authorization object whose `capture` and `void` methods use that account. Checkout never has to pick the account again. See `solid.md` for a batch example.
+
+## External plugins
+
+Use a registry when third parties can add handlers after the application ships. Register each handler at startup. Reject duplicate keys and define how to handle unknown ones. If you ship all the handlers together, use a lookup table.

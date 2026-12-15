@@ -1,33 +1,24 @@
 # Caching
 
-## Cache calls in services
+Put cache updates beside the database write so the web route, importer, and admin tool all clear the same entries.
 
-```python
-def update_product(product_id: str, changes: dict) -> Product:
-    product = product_repo.update(product_id, changes)
-    redis.delete(f"product:{product_id}")
-    redis.delete(f"product:listing:{product.category}")
-    return product
-```
+## Move a product
 
-When services build keys, pick TTLs, serialize values, and evict keys directly, every new endpoint must repeat every eviction rule or serve stale data. Put the cache inside the repository, or in a wrapper class around the data store:
+When a product changes categories, the saved product only tells you where it ended up. Read its previous category as part of the same protected write. Return both categories after commit. Use a row lock or a conditional update with a version check to prevent a stale read.
 
-```typescript
-class CachedProductsStore implements ProductsStore {
-    constructor(private inner: ProductsStore, private cache: Cache) {}
-    find(id: string) {
-        return this.cache.getOrLoad(`product:${id}`, 600, () => this.inner.find(id));
-    }
-    async save(p: Product) {
-        await this.inner.save(p);
-        await this.evictDerivedFrom(p);   // the one list of derived keys
-    }
+```ts
+type SavedProduct = { product: Product, previousCategory: string }
+
+async function updateProduct(id: string, changes: Changes): Promise<Product> {
+  const { product, previousCategory }: SavedProduct = await store.update(id, changes)
+  await productsCache.invalidateProduct(product, previousCategory)
+  return product
 }
 ```
 
-A new cached list built from products adds one entry to `evictDerivedFrom`, and any batch importer or admin tool that calls `save` evicts all derived keys automatically. Keep the wrapper class only while it adds caching and eviction, and inline it if it only forwards calls.
+Use the cache methods in `toby-swd-interfaces`'s `references/caching.md`. Keep the list of affected keys there. Remove a wrapper that only forwards calls.
 
-Put the lock that prevents concurrent callers from loading the same missing `cache key` inside `getOrLoad`, so call sites never copy lock logic.
+If the process can stop between commit and eviction, decide how long a stale result is acceptable. When you can't afford to lose an eviction, record the work in the same transaction and retry it. Keep the lock for concurrent loads of one missing key inside `getOrLoad`.
 
 ## Where to put the cache
 

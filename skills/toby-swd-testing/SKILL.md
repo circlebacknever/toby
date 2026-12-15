@@ -48,17 +48,21 @@ Write the test first in two cases:
 1. **A bug fix.** Reproduce the bug in a failing test before touching production code, and confirm it fails on the assertion for the bug.
 2. **New behavior with a settled contract.** After `toby-swd-strategy` and `toby-swd-modules` settle the interface, write the test that checks the contract, then implement to it.
 
-Skip test-first while the design is open, when the repo lacks a test harness, on docs or formatting, or when the check needs unsafe external state. State which case applied and how you verified.
+Skip the initial test for docs or formatting, or while the design is open. You can also skip it if the repo lacks a test harness or the check needs unsafe external state. Say why and how you verified the change.
 
 ## Prove a change
 
-Prove each acceptance criterion by running the same named command before and after the edit, and keep both outputs. Quote them when the user asks or when a run surprised you. For new or fixed behavior, the `before` run fails on the target assertion and the `after` run passes. When you wrote the test after the production edit, revert the production edit first to record the `before` failure:
+For each criterion, run the same focused command before and after the change. Keep both outputs. Quote them when the user asks or a result surprises you.
+
+For a repair, run the test against the original defect. For a feature, run it before adding the behavior. Check that the expected assertion fails for the right reason. A missing dependency or setup error leaves the check blocked. Run the same test on the changed code and watch it pass.
+
+If the edit came first, put the test in a disposable copy of the original code. Preserve the user's other changes. If you can't reproduce the original failure, say which part remains unverified.
 
     cancelling a shipped order returns 409 and leaves the order untouched
     before  test_cancel_rejects_shipped  FAIL  expected 409, got 200
     after   test_cancel_rejects_shipped  PASS
 
-For a criterion stating that existing behavior stays working, both `before` and `after` pass (`PASS`). If you only ran `after`, mark the criterion unmet.
+For behavior that must stay the same, require both runs to pass. Check nearby callers separately. A test for the original defect can pass while a repair breaks another caller. If you ran only the second check, mark the criterion unmet.
 
 ## Test doubles
 

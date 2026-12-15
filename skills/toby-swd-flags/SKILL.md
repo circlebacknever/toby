@@ -19,7 +19,7 @@ Add a flag so unfinished or risky code can ship turned off, and plan its removal
 | Kill switch | a risky path or external dependency you may need to disable during an incident | you retire the path |
 | Experiment | comparing two behaviors on production traffic | the team picks the winner |
 
-State the kind in the plan. When a feature is permanent for specific customer tiers, use the repo's entitlement or plan check and don't add a feature flag.
+State the kind in the plan. Enforce permanent access rules on the server through the existing entitlement or plan check. A rollout flag can limit access further. Test that turning it on never grants access to an ineligible account. Remove only the rollout check when the release ends.
 
 ## Flag system
 
@@ -31,9 +31,9 @@ Set a release flag to `off` by default so the app runs today's code unchanged. S
 
 ## One check site
 
-Read the flag once per request at the entry point, and pass the chosen behavior or implementation down. For percentage rollouts and experiments, hash the flag on a stable id (`user_id` or `org_id`) so each user gets a consistent experience, and pass that value into any background job.
+Read the flag once at the request entry point. Pass the choice to the code that runs it, including background jobs. For percentage rollouts and experiments, hash the flag name with a stable ID (`user_id` or `org_id`) to keep each user's choice consistent.
 
-When a frontend and an API both depend on the flag, read the flag from the API response on the frontend, or make the API accept requests from both frontend paths. When the two paths differ by more than a couple of lines, extract each into its own function and branch once at the check site. Never nest flags.
+If the UI also needs the flag, return its value in the API response or accept requests from either version of the UI. If the paths differ by more than a couple of lines, use separate functions and choose once. Never nest flags.
 
 ## Tests
 
@@ -43,12 +43,14 @@ When a frontend and an API both depend on the flag, read the flag from the API r
 
 ## Data
 
-A flag guards code paths and can't hide a breaking schema change. Follow `toby-swd-hardening`'s `references/deploys.md`: write both the old and new columns while the flag exists, backfill before enabling the flag, put only the new-column read behind the flag, and drop the old column after you remove the flag.
+A read flag selects which column to read. Write both columns in the same transaction regardless of the flag. Follow `toby-swd-hardening`'s `references/deploys.md`. Stop old writers, repair missing and mismatched values, and verify that the columns agree before switching reads.
+
+Test a rollback after a fresh write. Keep both columns current while rollback is possible. Before dropping the old column, deploy the removal of the flag and all reads and writes to that column.
 
 ## Rollout
 
-State the rollout steps (such as internal team, 5% of users, then 100%) and the metric threshold that triggers a rollback (`checkout.failed` above 1% for 10 minutes, `toby-swd-observability`).
+List each rollout stage and the metric, threshold and time window for rollback (`toby-swd-observability`). For example, start with staff, then 5% of users, then everyone. Roll back if `checkout.failed` exceeds 1% for 10 minutes.
 
 ## Removal
 
-When adding a flag, record its owner, target removal date, and removal condition in the plan and in a comment at the check site. After rollout completes, deploy a code change that removes the flag check and dead code path first, then delete the flag from the flag service once that deploy is live.
+When adding a flag, record its owner, target removal date, and removal condition in the plan and in a comment at the check site. After rollout, remove the flag check and unused code. Deploy that change before deleting the flag from the service.

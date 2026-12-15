@@ -41,7 +41,9 @@ scripts/install.sh --uninstall                   # remove Toby files and instruc
 
 When you omit `--tool`, the installer targets the supported tools whose home folders already exist (`~/.codex`, `~/.claude`, `~/.copilot`, `~/.kiro`). Pass `--tool all` to install for every tool, or pass comma-separated names such as `--tool claude,codex`.
 
-The installer checks every target before it writes anything, and it updates unmodified Toby skills and marked instruction blocks in place. If you hand-edited an installed skill or an instruction file lacks the Toby markers, the installer lists each conflict and stops. A dry run lists the same files.
+Run `scripts/install.sh --dry-run` to see the selected checkout, its Git revision, the last recorded revision and which skill files differ. A preview leaves installed files alone. An older installation may lack a recorded revision.
+
+The installer checks every selected tool before it writes. It stops if a copied skill differs from its recorded checksum, even if Git recognizes the files. Without a checksum, the entire folder must match the current source or one revision of the same skill in local history. A missing reference or a file copied to another path can block an update. Back up local edits before using `--force`.
 
 One tool at a time:
 
@@ -118,7 +120,8 @@ When the block is already there, only the block changes. When there is no block,
 - `AGENTS.md` - Codex's copy of it.
 - `instructions/` - always-on files for Claude Code, Copilot, and Kiro.
 - `skills/toby-*` - the skills.
-- `scripts/install.sh` - the installer.
+- `scripts/install.sh` installs the selected skills and guide.
+- `scripts/skill_manifest.py` compares installed skills and records checksums in each tool's `.toby-manifest`.
 - `scripts/validate-skills.py` - the validator.
 - `output-styles/toby.md` - the voice rules as a Claude Code output style, generated from `base/toby.md`.
 - `scripts/voice_rules.py` - the voice rules the validator and the eval scorer run.

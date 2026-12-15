@@ -1,9 +1,10 @@
 ---
 name: toby-code-review
 description: >-
-  Reports the real issues in a change or a plan and edits nothing. Use it when
-  the user asks to review, check, or audit a diff, a PR, a commit, a branch,
-  the working tree, a plan, or a spec.
+  Checks code and plans for bugs. Uses SOLID principles to spot changes
+  that make code harder to extend.
+  Leaves the code unchanged. Use it when the user asks to review, check, or
+  audit a diff, a PR, a commit, a branch, the working tree, a plan, or a spec.
   Use it when the user asks what is wrong with a change. Skip it
   when the user wants the code changed, which toby-refactor or toby-bug-fix
   covers. Skip it for a question about how code works, which toby-explain
@@ -12,7 +13,7 @@ description: >-
 
 # Toby Code Review
 
-Report a change's real issues in plain English, and fix nothing. A finding needs a reachable trigger, a broken contract or invariant, and a concrete consequence. When the change doesn't have any of those issues, say so in a line, without suggestions.
+Review the change in plain English. Leave the code unchanged. For each issue, show what triggers it, which promise breaks and who it affects. If you find nothing wrong, say so in one sentence.
 
 ## Report
 
@@ -26,8 +27,8 @@ Write each issue as the short comment a co-worker would leave, in Toby's voice:
 
 - Start with what goes wrong and who it hits, at `file:line`, using the code's own identifiers.
 - Explain how the current code causes that result. State the missing check, wrong calculation, changed field, or other causal step in the finding itself. A reproduction and a proposed repair don't replace that explanation.
-- Say how to see the wrong result in one sentence.
-- Give one fix, in a sentence or a code block of at most five lines.
+- Give the input that fails or the supported change that forces unrelated edits.
+- Give the smallest fix that preserves the contract, in a sentence or a code block of at most five lines.
 - Report one issue per root cause, ordered from most harmful to least, without severity tags.
 - Don't use pattern labels (such as shotgun surgery or SOLID), keep Toby skill names out of the findings, and don't quote the current code back.
 
@@ -38,10 +39,12 @@ End the report with these optional lines when they apply:
 
 ## What to check
 
-Review the current diff unless the user gives a scope, and read a PR's description first. Read the changed code, its callers, tests, and relevant configuration. Compare the old and new behavior before calling something a regression. Trace each reported cause to a caller and a reachable consequence. A request to audit existing code also covers defects already present in that scope.
+Review the current diff unless the user gives a scope. Read the PR description first, then the changed code, callers, tests and relevant configuration. Trace each cause to a caller and a reachable consequence.
+
+Try the same input before and after the change. If both versions fail the same way, report it only when the request covers that failure or the user asked to audit existing code.
 
 1. **Bugs.** Wrong output, a crash, an error hidden from a caller that needs it, or a changed contract or format that breaks callers or stored data.
-2. **A bug fix without a regression test.** Reverting the fix leaves the test suite passing.
+2. **A bug fix without a regression test.** Check whether any test catches the original failure. Follow the repair checks below.
 3. **Security.** Authentication, authorization, injection, secrets, path traversal, unsafe deserialization, CSRF, SSRF, XSS, and cross-tenant data exposure. State the attacker's request and what it exposes.
 4. **Acceptance criteria.** An unmet criterion from the request, ticket, or plan group. Quote the criterion and give the command or input that fails it.
 5. **Repo rules.** A break of a rule in the project's `AGENTS.md` or contributing guide. Quote the rule at `path:line` and the `file:line` that breaks it.
@@ -51,33 +54,32 @@ When reviewing a plan or spec, read every file in it and report each promised fe
 
 ## Design
 
-Check approved designs and copied patterns against the same contracts and invariants as new code. Approval establishes intent. It doesn't establish correctness. Report the resulting harm and the smallest repair without reopening choices that still meet those requirements.
+Check designs even when tests pass. Use the design questions in `toby-swd-architecture`. Open `../toby-swd-extensibility/references/solid.md` and apply all five SOLID questions to changed code and plans. Include approved designs and copied code.
 
-**Module boundaries and extensibility**
+Follow each decision through its callers, including jobs, previews and early returns. Try one change supported by the request, code or history. Trace it on paper or in a disposable copy. Show which guarantee breaks or which edits must happen together.
 
-Trace responsibilities, shared knowledge, caller obligations, and dependency construction in the changed path. Report a boundary problem when it breaks an existing guarantee or makes a stated change require coordinated edits:
-
-- Does an entry point compute a price, limit, permission, or status transition that differs from the operation other callers use?
-- Does the diff write another module's table or parse its wire/file format directly, bypassing that module's rules?
-- Does the diff pass a parameter through three or more functions that don't read it?
-- Does the diff add a case to a switch on a type, status, or provider while another switch on that field goes to its default? The fix adds the case and guards the default with `assert_never` or `never`.
-- Does a subclass break its parent's contract, such as throwing `NotImplementedError` on a method callers invoke without a `supports_*()` check?
-
-**Special cases and duplication**
-
-Report these even without a second change in `git log`:
-
-- Does shared code branch on one customer's id (`if account.id == 4471`)? The fix branches on a capability field (`account.bills_in_euros`).
-- Do two places that must change together duplicate one business rule (such as a 30-day refund window or the list of open statuses)? Two switches on the same field that compute different things (a discount and a display label) are separate rules.
-- Don't report a lookup that filters by the caller's account (`get_order(id, account)`) across entry points.
+- Where does each caller apply the rule? Check prices, limits, permissions and state changes. Even if two copies agree today, cite both places and show which change requires both edits. You don't need a past incident. Say the callers disagree today only if the same input gives different answers.
+- What does an early return protect? Keep a check for missing input or the caller's account local. Two branches that use the same field for different decisions can change separately.
+- Does shared code check one customer's ID? Show what happens when that customer loses the capability or another gains it. Use the capability when it determines the behavior.
+- Does a caller write another module's table or parse its format? If three or more functions pass a value through without reading it, find who needs it. Show which edits have to happen together.
+- When a new case reaches an older switch, what does the default do? Check every switch that needs the case. For a closed set, add the missing case in your proposed fix. Use `assert_never` or `never` where the language supports it.
+- Where does the app create each dependency? Try the same valid input with each implementation. Compare results, errors and side effects. Does a subclass reject a call its parent accepts?
+- Which methods does each caller need? If an interface forces a provider to fake a method, try omitting it. Show why the provider can't compile or start without it. Explain how to separate it. Don't assume anyone calls it.
+- Does a helper that sounds like a lookup also write, send or delete something? Follow a failure or retry and show which effect the caller misses or repeats.
 
 **Warning signs**
 
-Open `toby-swd-warning-signs` and check the changed code. Report a warning sign when you can trace present harm or a stated change it makes harder. State the concrete repair without naming the smell or refactoring catalog entry. Length and taste alone don't establish harm.
+Open `toby-swd-warning-signs`. Show present harm or a stated change the code makes harder. Describe the repair without naming the smell or refactoring.
 
 ## Production readiness
 
 Check the applicable questions in `references/production.md` whenever the change affects an entry point, job, consumer, outbound call, migration, write, config, failure path, or stored format. Existing functions and unchanged signatures can change those guarantees too.
+
+## Review a repair
+
+Run the regression test against the original code in a disposable copy when possible. It should fail on the reported behavior and pass with the repair. A setup error proves nothing. Leave the reviewed files alone.
+
+Read the repair as a new change. Check nearby callers and try a failure after the first write or external call. Inspect the result, saved state and emitted errors. Report new damage separately from any part of the original bug that remains.
 
 ## Prove each issue
 
@@ -91,7 +93,7 @@ Check the applicable questions in `references/production.md` whenever the change
 ## Don't report
 
 - Method length, naming taste, formatting, or awkward code that passes the Design section above.
-- A copied pattern whose callers, guards, and operational behavior satisfy the same guarantees in the changed path.
+- Similar code that handles independent decisions and preserves the guarantees each caller needs.
 - An unrecoverable error that the code rightly lets crash.
 - A missing rate limit or audit log without a reachable failure or a requirement in `references/production.md`.
 - Environment variables and CLI flags as attacker-controlled input for injection, unless a request or untrusted file sets them. Still report missing startup validation on required config or secrets exposed in a client bundle.
@@ -103,6 +105,6 @@ When the fix is unclear, open `../<skill>/SKILL.md`:
 
 - `toby-swd-architecture` for boundaries, special cases, and duplicated rules
 - `toby-swd-modules` when two modules share one format or pass parameters through intermediate functions
-- `toby-swd-extensibility` for switches and subclasses
+- `toby-swd-extensibility` for switches, interfaces and subclasses
 - `toby-swd-warning-signs` for code smells and their refactorings
 - `toby-swd-e2e` for untested entry points

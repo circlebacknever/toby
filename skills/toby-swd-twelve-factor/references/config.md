@@ -1,53 +1,56 @@
 # Config
 
-This file shows how to centralize environment configuration, validate it at startup, and wire clients at startup.
+Decide where a value comes from by asking who needs to change it.
 
-## Four rules
+| Who changes it? | Where to put it |
+| --- | --- |
+| An operator switches providers, credentials, endpoints, or a timeout between deployments. | Read it from the environment, even for a single caller. Document units, bounds, and any default. |
+| The product team changes which reports can be archived. | Keep the eligibility rule in the archive operation. |
+| An account owner chooses a plan or preference. | Use the account record and check permissions on the server. |
+| A team releases a change gradually. | Use `toby-swd-flags`. |
+| A provider changes the response format. | Convert the provider's receipt to the app's result in its adapter. |
 
-1. **One module reads the environment.** Keep `process.env`, `os.environ`, and `import.meta.env` inside a single config module.
-2. **Parse, validate, and redact at startup.** Parse raw strings into a frozen, typed config object at boot, fail immediately on missing or invalid variables, and redact secrets from errors and serialization.
-3. **Build clients at startup.** Construct shared database pools, loggers, and API clients from typed config at startup (or in `post_fork` when a pool opens sockets on creation). Supply dependencies through the repo's composition mechanism according to responsibility and lifetime (`toby-swd-architecture`). Construct a scoped client when its credentials or lifetime require one. Test patching doesn't determine that boundary.
-4. **Select implementations from config maps.** Pick a provider (`GATEWAYS[config.gatewayName]`) once at startup, and don't scatter `if (env === "production")` checks across modules.
+## Start the service
+
+1. Read `process.env`, `os.environ`, or `import.meta.env` in one config module. Parse values once into immutable, typed settings. Reject missing or invalid settings before accepting work. Only require credentials for the selected provider.
+2. Select the provider once. Build shared clients, loggers, and pools at startup. If a pool opens sockets before a fork, create it in `post_fork`. Use a separate client per request if its credentials or lifetime require one. Follow `toby-swd-architecture` when passing clients to callers.
+3. Report invalid field names without the values. List exactly which settings are safe to show. Pass credentials straight to the client. Freezing a settings object doesn't remove secrets from JSON.
+
+## Example
+
+The archive service accepts timeouts from 1 to 60,000 milliseconds. Each client receives its own key. Only the provider name and timeout appear in diagnostics.
 
 ```ts
-// config.ts is the only file that reads process.env.
-import { z } from "zod";
+type Env = Record<string, string | undefined>
+type Client = { archive(id: string): Promise<string> }
+type Connect = (key: string, timeoutMs: number) => Client
 
-const schema = z
-  .object({
-    DATABASE_URL: z.string().url(),
-    LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
-    PAYMENT_GATEWAY: z.enum(["stripe", "legacy"]),
-    STRIPE_SECRET: z.string().optional(),
-  })
-  .refine((env) => env.PAYMENT_GATEWAY !== "stripe" || env.STRIPE_SECRET, {
-    message: "STRIPE_SECRET is required when PAYMENT_GATEWAY is stripe",
-    path: ["STRIPE_SECRET"],
-  });
+function startArchive(env: Env, clients: ReadonlyMap<string, Connect>) {
+  const provider = env.ARCHIVE_PROVIDER ?? ""
+  const connect = clients.get(provider)
+  if (!connect) throw new Error("Invalid ARCHIVE_PROVIDER")
 
-const parsed = schema.safeParse(process.env);
-if (!parsed.success) {
-  // Log only field names and messages so secret values never print to stderr.
-  console.error(parsed.error.flatten().fieldErrors);
-  process.exit(1);
+  const raw = env.ARCHIVE_TIMEOUT_MS ?? ""
+  const timeoutMs = Number(raw)
+  if (!/^[0-9]{1,5}$/.test(raw) || timeoutMs < 1 || timeoutMs > 60000) {
+    throw new Error("Invalid ARCHIVE_TIMEOUT_MS")
+  }
+
+  const field = `${provider.toUpperCase()}_KEY`
+  const key = env[field]
+  if (!key?.trim()) throw new Error(`Missing ${field}`)
+
+  const diagnostics = Object.freeze({ provider, timeoutMs })
+  const client = connect(key, timeoutMs)
+  return { client, diagnostics }
 }
-
-export const config = Object.freeze({
-  databaseUrl: parsed.data.DATABASE_URL,
-  logLevel: parsed.data.LOG_LEVEL,
-  gatewayName: parsed.data.PAYMENT_GATEWAY,
-  stripeSecret: parsed.data.STRIPE_SECRET,
-});
 ```
 
-```ts
-// clients.ts builds each client once when the process starts.
-import { config } from "./config";
+At startup, pass `process.env` and a map such as `new Map([["north", connectNorth], ["south", connectSouth]])`. Serialize only `diagnostics`. Never log the client, a connection URL with credentials, or a raw validation error.
 
-export const db = new Database(config.databaseUrl);
-export const logger = new Logger(config.logLevel);
-export const gateway = GATEWAYS[config.gatewayName];
-```
+## Check the settings
+
+Run the same request with each provider and a different timeout. Inspect the outgoing request and the receipt the caller gets back. Try a missing key, an unknown provider, and an invalid timeout. Check that startup fails before it builds a client. Search the serialized settings, logs, and errors for both test secrets.
 
 ## Client bundles
 

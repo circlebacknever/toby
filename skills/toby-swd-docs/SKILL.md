@@ -13,13 +13,15 @@ In this skill, `AGENTS.md` refers to a module documentation file inside the user
 
 ## Reader check
 
-Write enough for a reader new to the module to use or change it correctly. State what enters, what result or side effect follows, and why a non-obvious constraint exists. Explain unfamiliar domain terms with a concrete case. A claim about quality needs the behavior or decision that supports it. Keep humor that helps the reader understand the point.
+Help a new reader use or change the module. Follow one input to its result or first write. Explain unfamiliar terms and surprising rules with a concrete example. Support each quality claim with an observable behavior or a measurement. Keep humor that helps explain the point.
+
+For a known next change, point to the file or function to edit. Explain what could break and which test would catch it. For each plan step, say what to edit and how to tell whether it worked.
 
 For a meaningful public operation or command, give a minimal runnable example with its required setup and expected result. Include a relevant failure and the caller's next action when correct use depends on it. Use the repo's actual names and commands. Run changed examples when the environment permits it, and state which ones you couldn't check. Don't claim an example runs when you only read it.
 
 ## AGENTS.md
 
-`AGENTS.md` is the entry point for an agent editing a module: it states every non-obvious constraint and boundary up front.
+Start the module’s `AGENTS.md` with the rules and limits an agent could miss while editing it.
 
 ### Scope
 
@@ -38,7 +40,7 @@ Use these headings in order, and omit any section that has no facts to state:
 ### Content
 
 - State only facts from the code, the docs, or the user's request, once, in the section where they belong.
-- Name a specific file only when its filename and code don't make its role obvious.
+- Cite a file when it helps a reader find a rule or avoid a mistake. Skip file lists that repeat the directory tree.
 - Describe purpose, constraints, and boundaries, and point to interface comments and external specs without copying them.
 - Use literal verbs for files (`stores`, `calls`, `validates`), and update `AGENTS.md` whenever a job moves between modules, a module dependency changes, or a constraint changes.
 

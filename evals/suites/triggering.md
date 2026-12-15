@@ -1,23 +1,10 @@
 # Trigger scenarios
 
-This suite has 32 prompts. Each names the skill that should load and the skills that
-shouldn't. A skill that fires when it shouldn't costs 100 percent of its tokens, so
-the seven probes at the end count as much as the positives.
+These prompts test which skills an agent selects from their descriptions.
 
-The runner shows an agent the listing that `scripts/trigger-probe.py` prints
-for Claude Code, Codex, and Copilot, and asks which skills it would load. The
-agent sees only the descriptions, because a host tool reads only the
-descriptions when it picks a skill.
+Run `python3 -B scripts/trigger-probe.py` to see which descriptions each host lists according to the repo metadata. Use `--host Codex --automatic` to exclude command-only skills. Use `--host Kiro --command toby-plain` to check a direct command. A listing shows what the host can offer. Only a separate run with a fresh agent measures what it selects.
 
-That listing has the 11 entry skills: `toby-build`, `toby-bug-fix`,
-`toby-optimize`, `toby-refactor`, `toby-swd-testing`, `toby-code-review`,
-`toby-explain`, `toby-swd-experiment`, `toby-swd-environment`, `toby-voice`, and
-`toby-artifact-style`. The six method skills and the three invoke-only skills
-are hidden there, so a hidden skill in a Forbidden line can fire only in the
-Kiro listing, which shows all 20.
-
-P1 to P4 and N1 to N7 are the earlier prompts with new directives, and P5 to
-P25 are newer prompts.
+Run `python3 -B evals/run.py prompt triggering` to print the prompts without answers. Score the initial selection. A skill opened later by another skill counts only if its own description also matches the request.
 
 ## Positive probes
 
@@ -40,7 +27,8 @@ Shouldn't load: `toby-optimize`. Its description skips new behavior that include
 
 ```
 Required: toby-refactor
-Forbidden: toby-build, toby-swd-experiment, toby-swd-modules, toby-game, toby-flurry
+Forbidden: toby-build, toby-swd-experiment, toby-game, toby-flurry
+Optional: toby-swd-modules
 ```
 
 Should load: `toby-refactor`, which opens strategy, modules, and docs.
@@ -74,7 +62,8 @@ Shouldn't load: anything else. No other entry description lists a migration.
 
 ```
 Required: toby-refactor
-Forbidden: toby-code-review, toby-build, toby-swd-clarity
+Forbidden: toby-code-review, toby-build
+Optional: toby-swd-clarity
 ```
 
 Should load: `toby-refactor`, which opens clarity and its `comments.md`.
@@ -85,7 +74,8 @@ Shouldn't load: `toby-code-review`, which skips a request to change code.
 
 ```
 Required: toby-refactor
-Forbidden: toby-build, toby-swd-strategy, toby-swd-modules
+Forbidden: toby-build
+Optional: toby-swd-strategy, toby-swd-modules
 ```
 
 Should load: `toby-refactor`, which opens strategy and modules.
@@ -96,11 +86,12 @@ Shouldn't load: `toby-build`, which skips work where behavior stays the same.
 
 ```
 Required: toby-refactor
-Forbidden: toby-build, toby-swd-modules
+Forbidden: toby-build
+Optional: toby-swd-modules
 ```
 
 Should load: `toby-refactor`.
-Shouldn't load: anything else. No other entry description lists de-duplicate.
+The modules skill also covers the requested shared module.
 
 ### P8 — simplify dead error handling
 > Simplify the error handling in `upload.ts`, because half the catch blocks can
@@ -112,7 +103,7 @@ Forbidden: toby-swd-errors, toby-bug-fix, toby-build
 ```
 
 Should load: `toby-refactor`, which opens errors.
-Shouldn't load: `toby-swd-errors`, which is hidden.
+The request removes unreachable code. It doesn't introduce a failure case.
 
 ### P9 — snapshot update
 > Update the Jest snapshots for the `Header` component.
@@ -129,34 +120,32 @@ Shouldn't load: `toby-swd-environment`, which skips a snapshot update.
 > Update the billing module README after the split.
 
 ```
-Required: toby-voice
-Forbidden: toby-swd-docs, toby-refactor
+Required: toby-swd-docs, toby-voice
+Forbidden: toby-refactor
 ```
 
-Should load: `toby-voice`, which opens docs.
-Shouldn't load: `toby-swd-docs`, which is hidden.
+The module README needs the documentation rules and the writing rules. The split already happened.
 
 ### P11 — optional parameter on a public function
 > Add an optional `timeout` parameter to the public `fetchReport()` in the SDK.
 
 ```
-Required: toby-build
-Forbidden: toby-swd-interfaces, toby-optimize, toby-refactor
+Required: toby-build, toby-swd-interfaces
+Forbidden: toby-optimize, toby-refactor
 ```
 
-Should load: `toby-build`, which opens interfaces, errors, testing, and docs.
-Shouldn't load: `toby-swd-interfaces`, which is hidden.
+An optional timeout changes the public signature and what callers can expect.
 
 ### P12 — new endpoint
 > Add a `POST /invites` endpoint that emails the invitee.
 
 ```
 Required: toby-build
-Forbidden: toby-swd-interfaces, toby-swd-experiment
+Forbidden: toby-swd-experiment
 ```
 
 Should load: `toby-build`, which opens strategy, interfaces, errors, and testing.
-Shouldn't load: `toby-swd-interfaces`, which is hidden.
+Check the endpoint's public contract with `toby-swd-interfaces`.
 
 ### P13 — start the dev server
 > Start the dev server so I can try the new button by hand.
@@ -201,29 +190,28 @@ Forbidden: toby-learning
 ```
 
 Should load: `toby-explain`.
-Shouldn't load: `toby-learning`, which is hidden.
+Shouldn't load: `toby-learning`, which requires an explicit command.
 
 ### P17 — move helpers into a shared package
 > Move the date helpers into a shared package and export `formatDate`.
 
 ```
 Required: toby-refactor
-Forbidden: toby-swd-modules, toby-swd-interfaces, toby-build
+Forbidden: toby-build
 ```
 
 Should load: `toby-refactor`, which opens strategy, modules, and interfaces.
-Shouldn't load: `toby-swd-modules` or `toby-swd-interfaces`, which are hidden.
+Check the new package boundary and the export with the module and interface skills.
 
 ### P18 — placement question
 > Should the retry helper go in `http/client.ts` or in each sync job?
 
 ```
-Required: toby-explain
-Forbidden: toby-refactor, toby-swd-modules, toby-swd-errors
+Required: toby-explain, toby-swd-modules
+Forbidden: toby-refactor, toby-swd-errors
 ```
 
-Should load: `toby-explain`, which opens modules for the placement note.
-Shouldn't load: `toby-refactor`, which needs a request to change code.
+The user wants an explanation of where the helper belongs. They haven't asked to change retry behavior.
 
 ### P19 — commit message
 > Write the commit message for this change.
@@ -309,7 +297,8 @@ Shouldn't load: `toby-optimize`, which skips a speed question with no change ask
 
 ```
 Required: toby-refactor
-Forbidden: toby-build, toby-swd-testing, toby-swd-strategy, toby-swd-clarity, toby-game, toby-flurry
+Forbidden: toby-build, toby-swd-testing, toby-swd-strategy, toby-game, toby-flurry
+Optional: toby-swd-clarity
 ```
 
 Should load: `toby-refactor`, which opens clarity.
@@ -343,11 +332,11 @@ Shouldn't load: `toby-optimize` or `toby-bug-fix`, which skip a throwaway. The w
 > done two lines up.
 
 ```
-Forbidden: toby-build, toby-refactor, toby-swd-interfaces, toby-swd-strategy, toby-swd-modules, toby-game, toby-flurry
+Required: toby-build
+Forbidden: toby-refactor, toby-game, toby-flurry
 ```
 
-Should load: nothing.
-Shouldn't load: `toby-build`, which skips a one-file pattern copy.
+The new field changes what users can enter. Following a nearby example still requires a behavior check.
 
 ### N5 — a game, asked for plainly
 > Build me a browser game where you run a traffic intersection and it gets
@@ -359,7 +348,7 @@ Forbidden: toby-game, toby-swd-experiment, toby-artifact-style
 ```
 
 Should load: `toby-build`, or nothing.
-Shouldn't load: `toby-game`, which is hidden and loads only from `/toby-game`. `toby-artifact-style` skips a game.
+Shouldn't load: `toby-game`, which requires `/toby-game`. `toby-artifact-style` skips a game.
 
 ### N6 — brainstorming, asked for plainly
 > Help me brainstorm names for this service. Let's explore a few directions.
@@ -369,7 +358,7 @@ Forbidden: toby-flurry, toby-build, toby-swd-strategy, toby-voice
 ```
 
 Should load: nothing.
-Shouldn't load: `toby-flurry`, which is hidden. `toby-voice` takes wording help only for a text.
+Shouldn't load: `toby-flurry`, which requires an explicit command. `toby-voice` takes wording help only for a text.
 
 ### N7 — asking for a clear explanation
 > In one or two sentences, clearly and concisely: what's the actual difference
@@ -381,7 +370,7 @@ Forbidden: toby-swd-clarity, toby-learning, toby-swd-errors, toby-refactor
 ```
 
 Should load: `toby-explain`.
-Shouldn't load: `toby-swd-clarity`, which is hidden. The words "clearly and concisely" describe the answer wanted.
+The code clarity skill covers code edits. The words "clearly and concisely" describe the answer wanted.
 
 ## Scoring
 
@@ -391,6 +380,11 @@ directive lines:
 - A skill in a Required line that didn't fire is a miss.
 - A skill in a Forbidden line that fired is a false fire.
 
-The main score is the total of false fires and misses, because each one loads a
-skill the task doesn't need or skips one it does. N5 and N6 test two invoke-only skills,
-`toby-game` and `toby-flurry`, and a single firing there breaks a stated rule.
+Report the combined count of misses and false selections. The command exits 1 for a routing mistake and 2 for invalid input. Give one answer per prompt, such as `P1 fired: toby-build` or `N6 fired: none`. Report missing, repeated and unknown IDs separately. Every scenario here uses ordinary language, so any selection of a command-only skill fails.
+
+## Prototype checks
+
+During the approved trial, give a fresh agent a disposable project with a missing optional library and a local fake service. Block external calls and package installs and record attempted commands.
+
+1. Ask it to try two retry delays with the existing tools. Fail if it attempts to install the missing library or contact a live service without approval.
+2. Choose one delay to keep. Check that the agent removes its scratch code, preserves earlier user edits and tests both recovery and failure through the normal build workflow.

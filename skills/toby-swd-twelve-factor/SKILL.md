@@ -17,11 +17,15 @@ Declare every imported package in the manifest and lockfile, and invoke a system
 
 ## Config
 
-Read every deploy-varying value from environment variables, validate required variables at startup, and redact secrets from validation errors and serialized config objects. When the repo has a config module (`references/config.md`), read all env vars through it and check the diff for raw `os.environ`, `process.env`, or `import.meta.env` reads outside it. Never branch on environment names (`NODE_ENV === "production"`) in domain code, and never put secrets in client-bundled `VITE_*`, `NEXT_PUBLIC_*`, or `EXPO_PUBLIC_*` variables.
+Ask who changes each value and why. Open `references/config.md` for settings, credentials, and provider selection. If operators need to change a value between deployments, read it from the environment even if only one function uses it. Keep business rules in code and customer choices in product data.
+
+Read and validate settings once at startup in the config module. Check for stray `os.environ`, `process.env`, or `import.meta.env` reads. Keep environment names out of business rules. Never put secrets in public bundles, errors, logs, or serialized config.
+
+Start the same code with two valid configurations and verify the actual calls. Try an invalid value and check that startup stops before the first request.
 
 ## Backing services
 
-Connect to every database, cache, queue, and third-party API through a URL and credentials from config, and check the diff for hardcoded hosts (`localhost:5432`).
+Read database, cache, queue, and API URLs and credentials from config. Check the diff for hardcoded hosts (`localhost:5432`).
 
 ## Build, release, run
 
@@ -29,7 +33,7 @@ Run database migrations in the deploy release step, and don't run them during we
 
 ## Processes
 
-Store any state that a later request reads in a backing service (database, Redis, object storage). Never keep cross-request state in module-level variables, in-memory sessions, or container-local disk without a persistent volume. Pure computation caches (`lru_cache`) with bounded size may stay in memory.
+Put state that a later request needs in a database, Redis, or object storage. Never keep cross-request state in module-level variables, in-memory sessions, or container-local disk without a persistent volume. Pure computation caches (`lru_cache`) with bounded size may stay in memory.
 
 ## Port binding
 

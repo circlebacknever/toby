@@ -8,24 +8,30 @@ description: >-
 
 # Toby SWD Errors
 
-Reduce the number of places that must contain error-handling logic. When callers don't need to act on a special case, fold it into the normal path so callers don't write a branch.
+Handle each failure where the code can act on it. Give callers a separate error only when they need to do something different.
 
 ## Error design
 
-For a new error signal (`Exception`, `Result`, `Option`, or status code), count the handling code it adds between the failure and the caller. Work through these four steps in order and stop at the first one that fits:
+Check how much code a new exception, result, or status adds between the failure and the caller. Try these steps in order. Stop at the first that fits.
 
-1. **Define the error out of existence.** Redefine the function so the condition is normal behavior (such as `remove_session` ensuring the session is absent) when success won't hide a bug.
-2. **Mask it at the lowest level.** Handle transient failures (a network blip, database deadlock, or rate-limit response) inside the low-level module when callers don't need to know. Retry with jittered backoff only on operations that are safe to repeat (reads, idempotent writes, or writes with an `idempotency key`), and stop at the caller's deadline. Never mask or retry a cancellation signal (`CancelledError`, `context.Canceled`, `AbortError`).
-3. **Aggregate.** Let errors that must surface propagate to one top-level handler, and wrap the underlying error (`raise ... from err`, `%w`, `{ cause: err }`) so the handler logs the root cause (`toby-swd-observability`). At module boundaries, translate internal storage or transport errors into only the cases callers handle differently. Return only safe error categories to untrusted clients, without stack traces, internal ids, or SQL text.
-4. **Stop in a safe state.** On resource exhaustion, unrecoverable I/O failure, or a broken invariant, log diagnostics and stop the failing request, task, or process inside one wrapper (`references/safe-stop.md`).
+1. Treat the condition as normal if that won't hide a bug. For example, `remove_session` succeeds if the session is already gone.
+2. Handle temporary failures such as timeouts, deadlocks, and rate limits close to the cause when callers don't need to act. Retry only operations that are safe to repeat. Increase the delay with some randomness and respect the caller's deadline. Always pass cancellation through (`CancelledError`, `context.Canceled`, `AbortError`).
+3. Translate internal errors into the cases callers handle differently. Preserve the cause (`raise ... from err`, `%w`, `{ cause: err }`) for one top-level handler to log under `toby-swd-observability`. Return only safe categories to clients. Omit stack traces, internal IDs, and SQL.
+4. If resources run out, I/O fails permanently, or a required rule breaks, log the cause. Stop the affected request, job, or process in one place (`references/safe-stop.md`).
 
-When none of the four steps fits and stopping would cause worse harm, degrade the non-critical feature intentionally. For bulk or batch operations, state in the contract whether a failure rolls back the whole batch or returns per-item results.
+If stopping would cause more harm, disable only the nonessential feature. For batches, specify whether failure rolls back every item or returns individual results. Never report failed identity, permission, or validation checks as success. Make each error easy to trigger in tests.
 
-Never mask an authentication, authorization, or validation failure as success, and design error handlers so a test can trigger them on demand.
+## Queued retries
+
+Give one layer control of retries. Count SDK and queue attempts toward the same limit, including the first call. Stop at the limit or deadline.
+
+A timeout can mean only the reply was lost. Reuse the same key if the provider guarantees one effect per key. Otherwise verify the outcome before repeating a write. Stop if it's unknown.
+
+Pass the request ID, safe cause such as `provider_timeout`, and next attempt number in the job. Omit raw errors and secrets.
 
 ## Brownfield Work
 
-Before changing an error, validation, or retry path, check nearby handlers and report duplicated handling at `file:line`. Preserve caller-visible contracts and consumed event or metric names unless the requested repair requires a change. Add safe diagnostic context when needed, and verify the emitted output. Search consumers before changing an existing telemetry contract.
+Check nearby handlers before changing errors, validation, or retries. Report duplicates at `file:line`. Preserve behavior, event names, and metrics unless the repair requires a change. Check consumers first. Add any missing context and inspect the emitted output.
 
 ## Red flags
 

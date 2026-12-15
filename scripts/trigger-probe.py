@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Print the routing surface each host tool sees: skill name plus description.
+"""Print the skill names and descriptions available for a host or command."""
 
-That is the entire input to a load decision, so the trigger evals run against
-this and nothing else. Hosts that hide a skill leave it out of their listing.
-"""
 from __future__ import annotations
 
+import argparse
 import importlib.util
-import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("validate_skills", REPO_ROOT / "scripts" / "validate-skills.py")
+spec = importlib.util.spec_from_file_location(
+    "validate_skills", REPO_ROOT / "scripts" / "validate-skills.py"
+)
 validate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(validate)
 
@@ -22,28 +21,39 @@ spec.loader.exec_module(validate)
 HOSTS = ["Claude Code", "Codex", "Copilot", "Kiro"]
 
 
-def hidden_on(host: str, skill_dir: Path) -> bool:
-    if host == "Kiro":
-        return False
-    text = (skill_dir / "SKILL.md").read_text()
-    if host == "Codex":
-        yaml_path = skill_dir / "agents" / "openai.yaml"
-        return yaml_path.exists() and bool(validate.CODEX_HIDE_RE.search(yaml_path.read_text()))
-    return validate.frontmatter(text).get("disable-model-invocation") == "true"
-
-
 def listing(host: str) -> list[str]:
-    return [d.name for d in validate.skill_dirs() if not hidden_on(host, d)]
+    return [d.name for d in validate.skill_dirs() if not validate.hidden_on(host, d)]
+
+
+def eligible(host: str, command: str | None = None) -> list[str]:
+    """Apply the guide's command requirement even when the host displays the skill."""
+    if command:
+        if command not in {d.name for d in validate.skill_dirs()}:
+            raise ValueError(f"Unknown command: {command}")
+        return [command]
+    return [name for name in listing(host) if name not in validate.INVOKE_ONLY_SKILLS]
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", choices=HOSTS)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--automatic", action="store_true")
+    mode.add_argument("--command", choices=[d.name for d in validate.skill_dirs()])
+    args = parser.parse_args()
     # Hosts that list the same skills share one section, so a reader sees each
     # distinct listing once.
     groups: dict[tuple[str, ...], list[str]] = {}
-    for host in HOSTS:
-        groups.setdefault(tuple(listing(host)), []).append(host)
+    for host in [args.host] if args.host else HOSTS:
+        names = (
+            eligible(host, args.command)
+            if args.automatic or args.command
+            else listing(host)
+        )
+        groups.setdefault(tuple(names), []).append(host)
     for names, hosts in groups.items():
-        print(f"# {', '.join(hosts)}: {len(names)} skills\n")
+        unit = "skill" if len(names) == 1 else "skills"
+        print(f"# {', '.join(hosts)}: {len(names)} {unit}\n")
         for name in names:
             path = REPO_ROOT / "skills" / name / "SKILL.md"
             desc = validate.description_text(path.read_text())

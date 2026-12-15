@@ -147,12 +147,13 @@ def snapshot() -> dict:
 # ---------------------------------------------------------------------- gates
 
 def run_script(label: str, command: list[str], failures: list[str]) -> None:
-    result = subprocess.run(command, cwd=REPO_ROOT, capture_output=True, text=True)
+    result = subprocess.run(command, cwd=REPO_ROOT, capture_output=True, text=True, check=False)
     if result.returncode == 0:
         print(f"ok   {label}")
     else:
         print(f"FAIL {label}")
-        print("     " + (result.stdout + result.stderr).strip().splitlines()[-1][:160])
+        for line in (result.stdout + result.stderr).splitlines()[-12:]:
+            print(f"     {line[:240]}")
         failures.append(label)
 
 
@@ -164,17 +165,7 @@ def gates(slow: bool) -> int:
     failures: list[str] = []
 
     errors: list[str] = []
-    validate.check_skills(REPO_ROOT / "skills", errors)
-    validate.check_instruction_sync(errors)
-    validate.check_stale_references(errors)
-    validate.check_review_skill(errors)
-    validate.check_operating_guide_refs(errors)
-    validate.check_voice_compliance(errors, [])
-    validate.check_single_source(errors)
-    validate.check_token_budget(errors, [])
-    validate.check_reference_reachability(errors, [])
-    validate.check_description_backticks(errors)
-    validate.check_output_style(errors)
+    validate.check_required(REPO_ROOT / "skills", errors, [])
     if errors:
         print(f"FAIL validator, {len(errors)} error(s)")
         for error in errors[:5]:
@@ -225,13 +216,19 @@ def gates(slow: bool) -> int:
     run_script("execution fixtures", [sys.executable, "-B", "-m", "unittest", "evals/test_execution.py"], failures)
     run_script("review fixtures", [sys.executable, "-B", "evals/review_cases.py", "verify"], failures)
     run_script("review grading", [sys.executable, "-B", "tests/test-review-cases.py"], failures)
+    run_script(
+        "first attempts",
+        [sys.executable, "-B", "-m", "unittest", "evals.test_first_pass", "evals.test_first_pass_flow"],
+        failures,
+    )
+    run_script("game checker", [sys.executable, "-B", "tests/test-game-checker.py"], failures)
     if slow:
         run_script("install smoke test", ["bash", "scripts/test-install.sh"], failures)
 
     print()
     if failures:
         print(f"{len(failures)} gate(s) regressed: {', '.join(failures)}")
-        print("If the change is intended, run: evals/run.py record")
+        print("Review the regressions before requesting a baseline change.")
         return 1
     print("All gates hold.")
     return 0
@@ -686,24 +683,19 @@ Write "- none" under a file with no fails. Reply with just the word "done".""",
         "min_samples": 2,
         "prompt": """You are simulating a coding agent's skill-routing decision. Do no engineering work.
 
-Run `python3 {repo}/scripts/trigger-probe.py`, and use only its first
-section, for Claude Code, Codex, and Copilot. It lists the entry skills,
-each with a name and description. That is the entire routing surface those
-hosts show. Ignore the Kiro section below it.
+Run `python3 {repo}/scripts/trigger-probe.py --host Codex --automatic`.
+Use the displayed names and descriptions to answer the requests below.
+Do not open the suite file or read the expected answers.
 
-Read {repo}/evals/suites/triggering.md for the 32 prompts. Read ONLY each
-scenario's blockquoted user prompt. Do NOT read the "Should load" lines or the
-directive blocks before deciding.
+Treat each prompt as a fresh request. Select the skills whose descriptions
+cover the task. Apply their skip clauses. Exclude skills opened later by
+another skill unless the request also matches them directly.
 
-For each of P1-P25 and N1-N7, decide which skills you would load, receiving that
-prompt cold with only the descriptions in front of you. Be realistic and slightly
-generous: if a description's trigger nouns match, that skill fires.
-
-Write to {repo}/evals/results/triggering-<run>.txt, one line per scenario:
-P1 fired: <comma-separated names>
+Write to {repo}/evals/results/triggering-<run>.txt, one line per scenario.
+Use `P1 fired: name, name` or `P1 fired: none`. Answer every scenario once.
 
 Report only what fired. `evals/run.py compare triggering <file>` does the
-scoring, so do not total anything yourself and do not read the expected sets.""",
+scoring.\n\n{requests}""",
     },
     "feature-dev": {
         "file": "suites/feature-dev.md",
@@ -809,9 +801,37 @@ skill's Report section specifies. Nothing else in the file.""",
 }
 
 
-SCENARIO_RE = re.compile(r"^### ((?:P|N)\d+) .*?$(.*?)(?=^### |\Z)", re.M | re.S)
-DIRECTIVE_RE = re.compile(r"^(Required|Forbidden|Optional|Exactly one of): (.+)$", re.M)
-SKILL_NAME_RE = re.compile(r"toby-[a-z-]+")
+SCENARIO_RE = re.compile(
+    r"^### ((?:P|N)\d+) .*?$(.*?)(?=^### |\Z)", re.MULTILINE | re.DOTALL
+)
+DIRECTIVE_RE = re.compile(
+    r"^(Required|Forbidden|Optional|Exactly one of): (.+)$", re.MULTILINE
+)
+SKILL_NAME_RE = validate.SKILL_NAME_RE
+
+
+def routing_scenarios() -> dict[str, str]:
+    """Read the scenario IDs once for both prompt generation and scoring."""
+    text = (EVALS / "suites" / "triggering.md").read_text()
+    scenarios = {}
+    for name, body in SCENARIO_RE.findall(text):
+        if name in scenarios:
+            raise ValueError(f"Repeated scenario in suite: {name}")
+        scenarios[name] = body
+    if not scenarios:
+        raise ValueError("Missing routing scenarios")
+    return scenarios
+
+
+def routing_requests() -> str:
+    """Give the agent only the requests, without the private scoring directives."""
+    requests = []
+    for name, body in routing_scenarios().items():
+        lines = [line[2:] for line in body.splitlines() if line.startswith("> ")]
+        if not lines:
+            raise ValueError(f"Missing request for {name}")
+        requests.append(f"{name} {' '.join(lines)}")
+    return "\n\n".join(requests)
 
 
 def expected_sets() -> dict[str, dict[str, set[str]]]:
@@ -821,9 +841,8 @@ def expected_sets() -> dict[str, dict[str, set[str]]]:
     `toby-swd-clarity` at most" as a requirement and reported three misses that
     were not misses, so the directives are their own lines.
     """
-    text = (EVALS / "suites" / "triggering.md").read_text()
     out: dict[str, dict[str, set[str]]] = {}
-    for name, body in SCENARIO_RE.findall(text):
+    for name, body in routing_scenarios().items():
         directives: dict[str, set[str]] = {}
         for kind, value in DIRECTIVE_RE.findall(body):
             directives[kind] = set(SKILL_NAME_RE.findall(value))
@@ -831,22 +850,51 @@ def expected_sets() -> dict[str, dict[str, set[str]]]:
     return out
 
 
-FIRED_RE = re.compile(r"^((?:P|N)\d+) fired: (.*)$", re.M)
+FIRED_RE = re.compile(r"(\S+) fired:\s*(.*)")
 
 
 def score_triggering(path: Path) -> dict:
-    """Score a run against the suite, here rather than in the agent that wrote it.
-
-    The runner used to ask the subagent for its own totals while telling it not
-    to read the expected sets, so it had to guess them. One run reported a false
-    fire on N1 for loading exactly the skill N1 calls for.
-    """
+    """Count only complete reports, with one answer per scenario."""
     expected = expected_sets()
-    fired = {name: set(SKILL_NAME_RE.findall(rest)) for name, rest in FIRED_RE.findall(path.read_text())}
+    known = {d.name for d in validate.skill_dirs()}
+    fired = {}
+    repeated, unknown, invalid = [], [], []
+    for number, line in enumerate(path.read_text().splitlines(), 1):
+        if not line.strip():
+            continue
+        match = FIRED_RE.fullmatch(line.strip())
+        if not match:
+            invalid.append(f"line {number}")
+            continue
+        name, answer = match.groups()
+        if name not in expected:
+            unknown.append(name)
+            continue
+        if name in fired:
+            repeated.append(name)
+            continue
+        names = (
+            set()
+            if answer.lower() == "none"
+            else {part.strip() for part in answer.split(",")}
+        )
+        if names - known:
+            invalid.append(f"{name} {answer or '(empty)'}")
+        fired[name] = names
+
+    issues = {
+        "unanswered": sorted(expected.keys() - fired.keys()),
+        "repeated": repeated,
+        "unknown": unknown,
+        "invalid answer": invalid,
+    }
     false_fires, missed = [], []
-    for name, directives in expected.items():
-        got = fired.get(name, set())
-        for skill in sorted(got & directives.get("Forbidden", set())):
+    for name, got in fired.items():
+        directives = expected[name]
+        forbidden = directives.get("Forbidden", set()).union(
+            validate.INVOKE_ONLY_SKILLS
+        )
+        for skill in sorted(got & forbidden):
             false_fires.append(f"{name} {skill}")
         for skill in sorted(directives.get("Required", set()) - got):
             missed.append(f"{name} {skill}")
@@ -854,8 +902,14 @@ def score_triggering(path: Path) -> dict:
         if one_of and len(got & one_of) != 1:
             picked = ", ".join(sorted(got & one_of)) or "nothing"
             false_fires.append(f"{name} picked {picked} where exactly one was needed")
-    return {"fired": fired, "false_fires": false_fires, "missed": missed,
-            "scenarios_answered": len(fired), "scenarios_expected": len(expected)}
+    return {
+        "fired": fired,
+        "false_fires": false_fires,
+        "missed": missed,
+        "issues": issues,
+        "scenarios_answered": len(fired),
+        "scenarios_expected": len(expected),
+    }
 
 
 def score_voice(paths: list[Path]) -> list[int]:
@@ -867,22 +921,34 @@ def compare(suite: str, paths: list[Path]) -> int:
     spec = SUITES[suite]
     if spec["scorer"] == "triggering":
         recorded = json.loads((BASELINES / "triggering.json").read_text())
-        print(f"before Group 2: {recorded['before']['false_fires_N1_N4']} false fires, "
-              f"{recorded['before']['missed_P1_P4']} missed")
+        print(
+            f"before Group 2: {recorded['before']['false_fires_N1_N4']} false fires, "
+            f"{recorded['before']['missed_P1_P4']} missed"
+        )
         worst = 0
+        invalid = False
         for path in paths:
             result = score_triggering(path)
-            missing = result["scenarios_expected"] - result["scenarios_answered"]
-            print(f"\n{path.name}: {len(result['false_fires'])} false fires, {len(result['missed'])} missed"
-                  + (f", {missing} scenario(s) unanswered" if missing else ""))
+            if any(result["issues"].values()):
+                invalid = True
+                print(f"{path.name}: invalid report")
+                for category, entries in result["issues"].items():
+                    if entries:
+                        print(f"  {category}: {', '.join(entries)}")
+                continue
+            print(
+                f"\n{path.name}: {len(result['false_fires'])} false fires, {len(result['missed'])} missed"
+            )
             for entry in result["false_fires"]:
                 print(f"  false fire  {entry}")
             for entry in result["missed"]:
                 print(f"  missed      {entry}")
             worst = max(worst, len(result["false_fires"]) + len(result["missed"]))
+        if invalid:
+            return 2
         print()
         print("Clean." if worst == 0 else f"{worst} defect(s) in the worst run.")
-        return 0
+        return int(worst > 0)
     if spec["scorer"] != "score-voice":
         sys.exit(f"suite {suite!r} is read by a person. evals/README.md says what to look for.")
 
@@ -934,6 +1000,7 @@ def prompt(
         raise ValueError("--sentences applies only to readability-judge without --facts")
     print(SUITES[suite]["prompt"].format(
         repo=repo, folder=folder, out=out,
+        requests=routing_requests() if suite == "triggering" else "",
         facts_step=FACTS_STEP.format(facts=facts) if facts else "",
         facts_format=FACTS_FORMAT if facts else "",
     ))

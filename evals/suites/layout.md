@@ -6,7 +6,7 @@ Every writer reads `skills/toby-artifact-style/SKILL.md` and `skills/toby-artifa
 
 ## Run design
 
-- Writers run on Sonnet, and an Opus grader evaluates each blinded output folder.
+- Use fresh Codex subagents. Terra creates each artifact and its layout report. Sol grades an anonymous copy of each output folder.
 - Writers and graders render outputs with QuickLook (`qlmanage -t -s 1600 -o <folder> <file>`) with Inter and JetBrains Mono installed in `~/Library/Fonts`.
 - Task 2 requires `python-pptx` and LibreOffice; skip Task 2 when either tool is unavailable.
 

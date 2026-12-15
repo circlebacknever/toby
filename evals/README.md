@@ -12,7 +12,7 @@ A pass means no package metric regressed against `baselines/gates.json`. It does
 
 ## Gates and model suites
 
-- **Gates** run without a model and exit 1 when a metric gets worse. Record an intentional improvement with `python3 evals/run.py record`.
+- Gates run locally without a model. Investigate each failure against the saved baseline.
 - **Model suites** prompt a subagent to write prose or review code, so they record a distribution across multiple samples (`Five samples of the voice suite on identical inputs scored 1, 1, 4, 4, and 11`).
 
 ## Gates
@@ -23,13 +23,16 @@ A pass means no package metric regressed against `baselines/gates.json`. It does
 | warning counts by class | a new foil, a sentence over the ceiling, a buried lead, a missing skip clause, a cross-skill sentence collision, a coined term |
 | body tokens per skill | a skill body that grew more than 10 percent |
 | co-load tokens per routing group | a routing group that grew more than 5 percent |
-| lost rules | a sentence deleted from `skills/` with no reworded survivor |
+| lost rules | an old sentence without a close word match in the current skills |
 | validator fixtures | a check in `validate-skills.py` that stopped failing on a seeded error |
 | instruction sync | a synced copy of the guide drifting from `base/toby.md` |
+| execution and review | a broken submission that passes, a grade that disagrees with the evidence, or a missed defect in a fixture |
+| first attempts | an invalid comparison, a failed behavior check or an unavailable browser |
+| game checker | a broken local game example that passes validation |
 
-Pass `--slow` to run the install smoke test in a temporary `HOME` directory.
+The [reader check](suites/first-pass.md#reader-check) requires Node.js 22 or later, Playwright and headless Chromium. Pass `--slow` to include the install check in a temporary `HOME` directory.
 
-The lost-rules gate compares the current prose sentences in `skills/` against `baselines/rules.txt`. When a rewording or deletion is intentional, update the snapshot with `python3 scripts/rule-inventory.py > evals/baselines/rules.txt` followed by `python3 evals/run.py record`.
+The inventory compares sentences in `skills/` with `baselines/rules.txt`. It can flag a rewrite or miss a change in meaning. Check each flagged instruction against the old text and run the affected examples. Preserve the original baseline during a comparison. After adoption, get separate approval for the rule inventory and for any change to the recorded limits.
 
 ## Token budget
 
@@ -37,9 +40,11 @@ The lost-rules gate compares the current prose sentences in `skills/` against `b
 
 ## Model suites
 
+Use fresh Codex subagents for agent tasks. Terra produces the work. Sol grades an anonymous copy when the suite calls for an independent grader. Keep the original instructions and version labels out of Sol's session. Preserve any separate human review or automated checks the suite requires.
+
 ```bash
 python3 evals/run.py list
-python3 evals/run.py prompt voice        # hand this to a subagent, once per sample
+python3 evals/run.py prompt voice        # give each sample to a fresh Terra session
 python3 evals/run.py compare voice evals/results/voice-*.md
 ```
 
@@ -62,6 +67,8 @@ python3 evals/run.py compare voice evals/results/voice-*.md
 | `explain` | whether `toby-explain` answers first, cites evidence, and stays concise | a person against `suites/explain.md` | 1 |
 
 ## Executable tasks
+
+Use the [first attempt trial](suites/first-pass.md) to compare two revisions. Run `python3 -B evals/first_pass.py check flow` to test the procedure locally with synthetic records. Only the separate paired trial measures the effect of changing the skills.
 
 Use [execution cases](suites/execution.md) for actual build and bug-fix runs.
 Prepare an isolated workspace, give its task to a fresh agent, then run the independent grader after the agent finishes.

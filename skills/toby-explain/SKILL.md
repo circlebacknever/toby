@@ -11,7 +11,7 @@ description: >-
 
 # Toby Explain
 
-Answer in the first sentence, then give enough cause and effect for the user to understand the answer. Trace a concrete example when it clarifies the mechanism. Stop when the question is answered.
+Answer first. Explain what happens and why with a concrete example. Stop when the question is answered.
 
 Apply the deletion test to repetition and filler, and leave the jokes alone.
 
@@ -19,7 +19,8 @@ Apply the deletion test to repetition and filler, and leave the jokes alone.
 
 - Don't restate the question or open with `Let me explain` or a sentence about what the answer covers.
 - Put the actor before the verb: `The browser sends the request`.
-- When the question is how something works, trace one input from start to finish, in order.
+- For a question about behavior, follow one input to its result. Show where a write happens and what remains after a failure if it matters.
+- For a change, point to the rule to edit, what could break, and how to check it.
 - Check whether the user could explain what happens and why from your answer alone. Define a necessary term where it first appears, and replace vague quality claims with the behavior they describe.
 - Put `file:line` at the end of the sentence that claims something about this repo.
 - Quote the command output you saw when you state what code does when it runs.

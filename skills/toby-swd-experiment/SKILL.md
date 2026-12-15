@@ -12,40 +12,28 @@ description: >-
 
 # Toby SWD Experiment
 
-An experiment answers one question, compares candidates, or finds a value that reading the code can't settle.
+Use an experiment to answer a question the code alone can't settle.
+
+Open `toby-swd-environment` before the first command or edit. Check for the user's changes and decide how to undo yours. Use installed tools and sample data. For physical devices, paid services or external systems, try a local substitute first. Ask before using the real system.
 
 ## Loop
 
-Change one thing per pass so you can tell which change caused the result:
-
-1. Inspect the current behavior and find the smallest place you can safely change.
-2. State one candidate and make one reversible edit to a parameter, branch, or scratch script.
+1. Inspect the current behavior. Pick the smallest safe change.
+2. State one candidate and make one reversible edit to a parameter, branch or scratch script.
 3. Report the changed value and what the user should observe.
-4. Ask the user to test, or run the smallest check that answers the question.
+4. Ask the user to test or run the smallest direct check.
 5. Record the result in chat and wait for feedback before trying the next candidate.
 
-## Where experiment code goes
+## Scratch code
 
-Put experiment code in a local script, a dev-only debug panel, or a labeled block in the nearest file. Prefix throwaway identifiers and files with `experiment`, `poc`, `spike`, `scratch`, `debug`, or `temp` so you can find and delete them later, and keep experiment state out of durable code.
-
-## Checks
-
-During discovery, use the user's manual observation or the smallest direct check, and don't overwrite settings the user chose. When an experiment affects anything physical, paid, or external to the machine, run it in a local stand-in first and ask before touching the real system.
+Use a local script, a debug panel for development or a labeled block in a nearby file. Keep temporary state separate from production data. Leave the user's settings alone. Prefix scratch files and identifiers with `experiment`, `poc`, `spike`, `scratch`, `debug` or `temp` so you can find them later.
 
 ## Finish
 
-When the user picks a behavior:
+When the user chooses a result to keep, open `toby-build`. Use the observed result as the first acceptance criterion. Check the design, callers and failure paths before you move the behavior into the project. Write tests for the chosen behavior when the repo has a test harness. Report any check you couldn't run.
 
-- Move the chosen behavior into the normal project structure.
-- Delete all experiment code, temp identifiers, debug routes, scratch files, and notes, and search the diff for the throwaway prefixes above.
-- Record the inputs, random seeds, and library versions you used so the result is reproducible.
-- Write durable tests for the kept behavior when the repo has a test harness, and report any check that didn't run.
+Record the inputs, random seeds and library versions. Restore temporary settings and preserve the user's edits. Remove your scratch code, debug routes, temporary files and notes. Search the diff for the prefixes above.
 
 ## Red flags
 
-Check for and report any of these before finishing:
-
-- You left scratch code in a production path after the user chose.
-- You changed multiple candidates in a single pass.
-- You wrote durable tests for behavior the user hasn't chosen yet.
-- You asked the user for feedback before stating what value changed and what to look for.
+Report any scratch code left in production, multiple changes in one pass or permanent tests for an option the user hasn't chosen. Say if you requested feedback before explaining what to look for.

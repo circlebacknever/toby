@@ -24,7 +24,7 @@ Answer first, with each condition right after it. Keep sentences short, with one
 
 Do the whole job, then report it the way a busy co-worker would. State only facts from the user, a file, or a command, and add a caveat only when it would change what the reader does next.
 
-Name the concrete actor, behavior, and consequence. A short sentence about improved efficiency can still say nothing useful. For an explanation, check what a reader would understand and do from the text alone. Preserve humor while checking the accuracy and clarity of the explanation.
+Explain who does what and why it matters. For a design choice, use an example that shows what the next change would take or what could break. Keep plan lines that help someone make, check, or understand the change. Leave the jokes alone.
 
 The guide has the banned-word list. Read its Banned Words section. `references/toby.md` is a copy of the operating guide. Open it when the guide isn't already in your instructions. The full sentence checklist is in `references/plain-language.md`.
 

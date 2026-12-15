@@ -1,29 +1,27 @@
 ---
 name: toby-swd-strategy
 description: >-
-  Checks affected responsibilities, contracts, dependencies, invariants, and
-  failure behavior. Use it for existing code and before a switch to a new tool
-  or framework. A copied pattern still needs the applicable checks.
-  Skip it for prose and formatting edits that leave
-  those design properties unchanged.
+  Check what each module does, what callers rely on, and what happens on
+  failure. Use it when editing existing code or switching tools or frameworks.
+  Skip it for prose and formatting edits that leave the design unchanged.
 ---
 
 # Toby SWD Strategy
 
-Leave the code you change easier to change than it was. Don't count working code as progress when it adds a special case or a hidden dependency.
+Choose a design that makes the requested change easy to understand and the next known change easy to make.
 
 ## Design pass
 
-Identify the responsibilities, caller contracts, invariants, dependencies, and failure behavior the change affects. Check the applicable parts of `toby-swd-modules`, `toby-swd-interfaces`, and `toby-swd-architecture` before accepting a design. These checks apply to existing code and small changes too.
+1. State the change in one sentence. Follow one success and one failure from each caller. Find the rule, the first write or external call, and what must stay true if it fails.
+2. Check `toby-swd-modules`, `toby-swd-interfaces`, and `toby-swd-architecture` even for small edits. A function can change what callers must do even if its parameters stay the same.
+3. Start with the simplest correct design. If nearby code passes the same checks, cite it and say why it fits.
+4. Compare two designs when you split work between modules, change what callers can rely on, or find a flaw in the current design. Pick the strongest alternative that divides the work differently. Compare what each caller must do, which details it can ignore, which rules each module enforces, and what happens on failure. If you're replacing a tool or structure, both designs must replace it completely.
 
-A nearby pattern can justify one design after it passes those checks. Cite the pattern and the reason it fits. An unchanged signature or an optional parameter doesn't establish that the behavior or caller burden stays unchanged. Compare alternatives when the change introduces a boundary, changes a contract, or exposes a flaw in the existing structure. When replacing a tool or structure, design each option to remove the old one completely.
+## Try the change
 
-- State the change in one sentence. List each likely next change that the request, a ticket, a TODO, or `git log` states, and leave out any you guessed.
-- When comparing approaches, sketch two that differ in which module handles the hard part, what the interface exposes, and what callers must manage. Make the second approach the strongest alternative a competent engineer would pick. Choose using the caller's work, information hidden, invariants enforced, and required operational behavior.
-- Check each stated next change against the design. When one would force callers to change or add a special case, adjust the design now.
-- When those changes add cases picked by a tag or type, choose the dispatch now using `toby-swd-extensibility`. Use a lookup map for small stateless branches, or an interface with implementations when cases keep their own state.
+List the changes you expect next. Include only those you can trace to the request, a ticket, a TODO, or `git log`. For each, identify the edits you'd need and the callers that should stay unchanged. If two callers would enforce the same rule, put it in one function. Remove any extra layer that only passes the work along.
 
-In `toby-swd-modules`, check 3 ("Pull complexity downward") decides where complexity goes, and check 7 ("Split or merge") decides when to split a function.
+Open `toby-swd-extensibility` for new cases, ordered steps, or interchangeable implementations. If you don't know what's next, design for the cases you can see today. Use checks 3 and 7 in `toby-swd-modules` to decide which work to handle for callers and whether to split a function.
 
 ## Existing code
 
@@ -34,13 +32,13 @@ Before editing existing code, follow "Before the first edit" in `toby-swd-campfi
 Take a shortcut only when one of these holds:
 
 - The user accepted the shortcut and its cleanup cost to meet a hard external deadline.
-- The sound refactor would change an interface that other teams or external callers depend on, and coordinating that change is out of scope.
-- The sound design depends on facts you don't have and can't read from the repo.
+- The refactor would change an interface other teams or external callers use. Coordinating that change falls outside the request.
+- You need facts you don't have and can't find in the repo to choose the design.
 
-Speed alone doesn't qualify. When you take a shortcut, leave a comment stating the sound design, why you deferred it, and when to finish it.
+Speed alone doesn't qualify. If you take a shortcut, leave a comment. Explain what you deferred, why, and when to finish it.
 
 ## Report
 
-After a change with a design decision, say in a sentence how you structured it. Mention any shortcut you took, and mention the alternative you rejected if the user might prefer it.
+Explain the choice through its effect on a caller. Mention any shortcut you took. Discuss an alternative if the user might prefer it.
 
-Open `references/examples.md` when comparing two approaches for a caller-facing change or labeling a deadline shortcut. Open `references/design-note.md` when writing a design note in chat.
+Open `references/examples.md` when comparing two approaches for a caller-facing change or labeling a deadline shortcut. Open `references/design-note.md` when recommending or explaining a design in chat.

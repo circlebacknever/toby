@@ -8,7 +8,11 @@ Run locking and concurrency tests against the production database engine, becaus
 
 ## Third-party providers
 
-In tests for callers, mock the function on your provider module (`toby-swd-architecture`). In tests for the provider module itself, stub the outbound HTTP call with a library such as `responses`, `nock`, or WebMock.
+In a unit test for a caller, you can replace the provider function. To test the provider itself, stub the outgoing HTTP request with a tool such as `responses`, `nock`, or WebMock.
+
+In a route test, start the app with test settings and let it build the real client. Replace only the remote service. Use a realistic response and check the result through the route. For example, give the request and receipt different IDs. If the app saves the receipt, check the ID in storage too. A mock that returns the final receipt skips the conversion you're trying to test.
+
+For a retried write, let the remote service record the write and drop its first response. Count calls and writes separately. If a worker retries the request, verify that the job and the route use the same operation key.
 
 ## Boundaries
 

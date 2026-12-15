@@ -9,7 +9,7 @@ description: >-
 
 # Toby SWD Warning Signs
 
-Ask each question below of the code in scope. A warning sign is structure that makes a likely change cost more than it needs to. Before acting on a match, check when the code is fine, and quote your search when proof requires code outside the file.
+Ask each question below of the code in scope. Look for code that makes the next change harder or leads a reader to predict the wrong result. Before acting on a match, check when the code is fine, and quote your search when proof requires code outside the file.
 
 `toby-refactor` and its `references/catalog.md` give the steps for each fix. In user-facing replies and reviews, describe the concrete fix in plain words without naming the catalog labels below.
 
@@ -21,7 +21,7 @@ Ask each question below of the code in scope. A warning sign is structure that m
 ## Duplication and size
 
 - **Duplicated Code:** do two or more places repeat the same business rule that must change together? Leave blocks alone when they look similar by coincidence, and extract a shared helper function when they must change together.
-- **Long Function:** does a function mix helper calls with low-level steps, or pack nested ternaries and side effects into one line? Keep a long function whole when its steps share local state behind one simple signature (`toby-swd-modules` check 7), and extract self-contained subtasks when they simplify the parent.
+- **Long Function:** do nested conditions hide a write or mix unrelated jobs? Keep steps that use the same local state together (`toby-swd-modules` check 7). Extract a task if a reader can understand it separately and follow the remaining code more easily.
 - **Large Class:** does a class have fields used by only a subset of its methods, or two method groups that never interact? Keep the class whole when most methods use most fields, or extract the separate group into a delegated helper class.
 - **Long Parameter List:** does a caller have to check the declaration to get the argument order right, or pass a flag that switches the function between two jobs? Split flag-switched functions in two, or group related parameters into a parameter object.
 - **Data Clumps:** do the same two or three values (such as `start` and `end`) travel together across multiple signatures? Group them into one parameter object or value type (`DateRange`).
@@ -48,7 +48,7 @@ Ask each question below of the code in scope. A warning sign is structure that m
 
 ## Code that does too little
 
-- **Lazy Element:** does a one-line function or wrapper class add no clearer name and hide no decision? Keep it when the name states why or hides an external dependency, and inline it otherwise.
+- **Lazy Element:** must a reader jump between files to see when a write happens? Inline helpers that only forward arguments. Keep a helper that explains a decision or hides a dependency. Check that the order of writes and failures is easier to follow, even if the function grows.
 - **Speculative Generality:** does code define a hook, parameter, interface, or dead function with only one caller and no second case stated in the request, a ticket, or the code? Keep exported library APIs and framework hooks, and delete unused hooks and parameters.
 - **Loops:** does an imperative loop filter, map, or sum values where the repo uses collection pipelines? Keep a loop when early exits or side effects make it clearer, or rewrite it as a pipeline to match the repo.
 

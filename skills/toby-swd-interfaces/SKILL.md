@@ -1,15 +1,15 @@
 ---
 name: toby-swd-interfaces
 description: >-
-  Designs the contract callers use before its implementation. Use it for a
+  Define what callers can expect before writing the code. Use it for a
   new or changed API, exported type, signature, or observable behavior,
   including side effects, errors, ordering, and resource lifetime. Skip it for
-  field additions that leave caller obligations and existing guarantees unchanged.
+  new fields that don't change what callers must do or can expect.
 ---
 
 # Toby SWD Interfaces
 
-An interface is everything a caller must know to use a module: its signature plus the behavior, side effects, invariants, and errors in its comment. Keep the interface much smaller than the work behind it, and write the signature and comment before the body.
+Write the signature and comment before the function body. A caller should be able to tell what to pass, what changes, what must stay true, and what can fail. Keep the call simple even when the work is complex.
 
 Open `references/serialization.md` when a message or parameter object crosses a process, network, native-bridge, or disk boundary.
 
@@ -31,13 +31,13 @@ An interface passes when its comment meets all four conditions:
 
 For a local private helper whose surrounding code makes the contract obvious, run the test mentally and omit the comment. Run the test on every public function, endpoint, RPC, and command or query object.
 
-### Start with one design, and when to try more
+### Compare designs
 
 For a local interface whose responsibilities stay unchanged, write one design that passes the comment test. Open `references/design-it-twice.md` and `references/general-purpose.md` when the first comment fails, or when a cross-module or public contract is new or changes what callers pass, handle, or rely on. An optional parameter doesn't waive these checks.
 
-Keep a user-specified or externally fixed contract. One checked design is enough when it settles the caller obligations and responsibility. Compare internal boundaries only when a real tradeoff remains. Don't invent an alternative signature that violates the task.
+Keep the interface the user or external system requires. One design is enough if it passes the checks and makes each side's job clear. Compare ways to split the work only if the choice still matters. Don't suggest a signature that violates the request.
 
-### Keep modules deep, and enforce invariants in types
+### Simplify the interface
 
 Hide implementation details while exposing what callers need:
 
@@ -47,7 +47,11 @@ Hide implementation details while exposing what callers need:
 - immutable domain types (such as `Money`, `Email`, or `DateRange`) that check bounds in their constructor, and external inputs parsed into typed values at the boundary
 - automatic scope cleanup (`with`, `using`, `defer`, or a callback) whenever a module opens a file, stream, connection, lock, or timer
 
-Choose how to supply clients and clocks from responsibility, lifetime, and caller needs. A narrow interface with one implementation can hide a dependency today. Avoid an extra wrapper that hides nothing and preserves every caller obligation.
+Write the simplest call first. For one operation, try a function or a method like `client.send`. Group methods when they must use the same connection or enforce a rule together.
+
+Decide who supplies clients and clocks, how long they're needed, and which operations callers use. Even with one provider, an interface can spare callers from setting up a client. Skip a wrapper that leaves callers with the same work.
+
+Run the same success and failure tests for every implementation. If a caller has to check which provider it received, move that difference into the provider or split the interface.
 
 Open `toby-swd-twelve-factor`'s `references/config.md` when reading an environment variable or adding deploy config. Update the signature and comment whenever the body does more or less than they state.
 

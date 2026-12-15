@@ -1,57 +1,140 @@
 #!/usr/bin/env node
-// check-single-html.mjs — the mechanical checks on a one-file game. it does not judge taste. it catches the
-// three bugs that ship a dead screen and waste a playtest: a syntax error, a handler wired to an id
-// that never existed, and a stray external <script> that breaks the open-by-double-click promise.
-//
-//   node check-single-html.mjs path/to/game.html [--emit script.js]
-//
-// --emit writes the extracted inline script to a file, so you can eval the fenced CORE in a node
-// harness and run bots against it headless. the id check is a heuristic (regex, largest-script): treat
-// a dead-id warning as a reason to look, and read the matches before trusting one.
+// Check the scripts in a single HTML game without executing them or fetching dependencies.
+// Pass --emit out.js to extract the longest inline program for the local test harness.
 
+import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import vm from "node:vm";
 
-const file = process.argv[2];
-if (!file) { console.error("usage: node check-single-html.mjs <file.html> [--emit out.js]"); process.exit(2); }
-const emitTo = process.argv.includes("--emit") ? process.argv[process.argv.indexOf("--emit") + 1] : null;
+const [, , file, flag, output] = process.argv;
+if (!file || (flag && (flag !== "--emit" || !output))) {
+  console.error("usage: node check-single-html.mjs <file.html> [--emit out.js]");
+  process.exit(2);
+}
+
+// Node versions that gate the module parser need the flag at process startup.
+if (!vm.SourceTextModule && !process.execArgv.includes("--experimental-vm-modules")) {
+  const child = spawnSync(process.execPath, [
+    "--experimental-vm-modules", "--no-warnings", ...process.argv.slice(1),
+  ], { stdio: "inherit" });
+  process.exit(child.status ?? 1);
+}
 
 const html = readFileSync(file, "utf8");
 const problems = [];
+const programs = [];
+const aliases = new Set();
+let external = 0;
 
-// every <script>; split inline from external by the presence of a src attribute
-const tags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
-const external = tags.filter(m => /\bsrc\s*=/i.test(m[1]));
-const inline = tags.filter(m => !/\bsrc\s*=/i.test(m[1])).map(m => m[2]);
-const game = inline.slice().sort((a, b) => b.length - a.length)[0] || ""; // largest = the game logic
-
-// the single-file promise: a loaded script must be a pinned https module (three.js and friends), not a local path
-for (const m of external) {
-  const src = (m[1].match(/\bsrc\s*=\s*["']([^"']+)["']/i) || [])[1] || "";
-  if (!/^https:\/\//.test(src)) problems.push(`external script is not a pinned https url: ${src || "(no src)"}`);
+function attributes(text) {
+  const fields = new Map();
+  const attribute = /([^\s=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+)))?/g;
+  for (const [, name, double, single, bare] of text.matchAll(attribute)) {
+    fields.set(name.toLowerCase(), double ?? single ?? bare ?? "");
+  }
+  return fields;
 }
 
-// syntax: a stray paren ships a blank canvas. vm.Script throws on the same errors `node --check` would.
-if (!game) problems.push("no inline <script> found — nothing to check");
-else {
-  try { new vm.Script(game, { filename: "game-inline.js" }); }
-  catch (e) { problems.push(`syntax error in the inline script: ${e.message}`); }
+function checkPin(specifier) {
+  if (typeof specifier === "string" && specifier.startsWith("https://") && URL.canParse(specifier)) {
+    const { pathname } = new URL(specifier);
+    if (/(?:@|\/v?)\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\/|$)/.test(pathname)) return;
+  }
+  problems.push("Expected a pinned HTTPS module URL: " + specifier);
 }
 
-// dead handlers: every id the script reaches for must exist somewhere in the html
-const ids = new Set([...html.matchAll(/\bid\s*=\s*["']([^"']+)["']/g)].map(m => m[1]));
+function checkMappings(entries, global) {
+  if (!entries || typeof entries !== "object" || Array.isArray(entries)) {
+    throw Error("Expected an object of module names and URLs");
+  }
+  for (const [name, url] of Object.entries(entries)) {
+    checkPin(url);
+    if (global) aliases.add(name);
+  }
+}
+
+function checkMap(source) {
+  const map = JSON.parse(source);
+  if (!map || typeof map !== "object" || Array.isArray(map)) throw Error("Expected an object");
+  if ("imports" in map) checkMappings(map.imports, true);
+  if ("scopes" in map) {
+    if (!map.scopes || typeof map.scopes !== "object" || Array.isArray(map.scopes)) {
+      throw Error("Expected an object of scopes");
+    }
+    for (const entries of Object.values(map.scopes)) checkMappings(entries, false);
+  }
+}
+
+function checkImport(name) {
+  if (aliases.has(name)) return;
+  for (const prefix of aliases) {
+    if (prefix.endsWith("/") && name.startsWith(prefix)) return;
+  }
+  checkPin(name);
+}
+
+function checkProgram(source, type, index) {
+  const filename = "script-" + index + ".js";
+  if (type === "module") {
+    const module = new vm.SourceTextModule(source, { identifier: filename });
+    for (const name of module.dependencySpecifiers) checkImport(name);
+  } else {
+    new vm.Script(source, { filename });
+  }
+  // The module parser lists static imports. Check literal dynamic imports separately.
+  for (const [, name] of source.matchAll(/\bimport\s*\(\s*["']([^"']+)["']/g)) checkImport(name);
+}
+
+const tags = /<script\b((?:[^>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/script\s*>/gi;
+let index = 0;
+for (const [, raw, source] of html.matchAll(tags)) {
+  index++;
+  const attrs = attributes(raw);
+  const type = (attrs.get("type") ?? "").split(";")[0].trim().toLowerCase();
+  if (type === "importmap") {
+    try {
+      checkMap(source);
+    } catch (error) {
+      problems.push("Invalid importmap in script " + index + ": " + error.message);
+    }
+    continue;
+  }
+  if (type && type !== "module" && !/^(text|application)\/(x-)?(java|ecma)script$/.test(type)) continue;
+  if (attrs.has("src")) {
+    external++;
+    checkPin(attrs.get("src"));
+    continue;
+  }
+  if (!source.trim()) continue;
+  programs.push(source);
+  try {
+    checkProgram(source, type, index);
+  } catch (error) {
+    problems.push("Syntax error in script " + index + ": " + error.message);
+  }
+}
+if (!programs.length) problems.push("Expected an inline game script");
+
+// Literal lookups catch stale handlers. Computed IDs still need a browser check.
+const markup = html.replace(tags, "");
+const ids = new Set([...markup.matchAll(/\sid\s*=\s*["']([^"']+)["']/gi)].map(m => m[1]));
 const reached = new Set();
-for (const m of game.matchAll(/getElementById\(\s*["']([^"']+)["']\s*\)/g)) reached.add(m[1]);
-for (const m of game.matchAll(/\$\(\s*["']([A-Za-z][\w-]*)["']\s*\)/g)) reached.add(m[1]);   // $("id") shorthand
-for (const m of game.matchAll(/(?:\$|querySelector(?:All)?)\(\s*["']#([\w-]+)["']\s*\)/g)) reached.add(m[1]); // "#id" form
-const dead = [...reached].filter(id => !ids.has(id));
-for (const id of dead) problems.push(`handler reaches #${id}, which is not an id in the html (dead/stale handler)`);
-
-if (emitTo && game) {
-  writeFileSync(emitTo, game);
-  console.log(`wrote inline script to ${emitTo} (${game.length} bytes) — eval the fenced CORE for headless bots`);
+for (const source of programs) {
+  for (const [, id] of source.matchAll(/getElementById\(\s*["']([^"']+)["']/g)) reached.add(id);
+  for (const [, id] of source.matchAll(/\$\(\s*["']([A-Za-z][\w-]*)["']/g)) reached.add(id);
+  for (const [, id] of source.matchAll(/(?:\$|querySelector(?:All)?)\(\s*["']#([\w-]+)["']/g)) reached.add(id);
+}
+for (const id of reached) {
+  if (!ids.has(id)) problems.push("Missing HTML id for handler #" + id);
 }
 
-console.log(`inline scripts: ${inline.length}  external: ${external.length}  ids: ${ids.size}  handler ids: ${reached.size}`);
-if (problems.length) { console.error("\nFAIL:\n  " + problems.join("\n  ")); process.exit(1); }
-console.log("\nok — syntax parses, every handler id exists, one file holds it");
+console.log("inline scripts:", programs.length, " external:", external, " ids:", ids.size, " handler ids:", reached.size);
+if (problems.length) {
+  console.error(problems.join("\n"));
+  process.exit(1);
+}
+if (output) {
+  const game = programs.reduce((a, b) => a.length >= b.length ? a : b);
+  writeFileSync(output, game);
+}
+console.log("Script checks passed.");

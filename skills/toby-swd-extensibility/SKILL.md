@@ -1,43 +1,40 @@
 ---
 name: toby-swd-extensibility
 description: >-
-  Contains Toby's rules for code that branches on a type, kind, status, or
-  provider. Use it when adding a case, an implementation, or a subclass, or
-  when a conditional keeps growing. Skip it for a branch with two cases that
-  the request doesn't extend.
+  Choose a design when adding a case, a step in a sequence, an implementation,
+  an interface, or a subclass. Use it for branches on type, kind, status, or
+  provider, even inside existing functions. Skip it for unrelated edits to an
+  early return.
 ---
 
 # Toby SWD Extensibility
 
-Use this file when code branches on a type, kind, status, or provider, or adds an implementation or subclass.
+Open `references/solid.md` before adding a case, step, implementation, interface, parent class, or subclass. Do this even if the switch hasn't changed in years. Open it whenever a plan, review, or user mentions SOLID.
 
-Add machinery for future cases only when the request, a ticket, a TODO, a second implementation, or `git log` shows another case coming. A narrow consumer interface, invariant boundary, or wrapper that hides a provider contract can justify one implementation today. State the current decision it hides. An extra layer that only forwards the same obligations doesn't qualify.
+## Find the rule
 
-## Replace the growing conditional
+State the rule in everyday words. For example, “Only paid orders can ship.” Find every place that checks it, including code that rejects an order before calling `ship()`.
 
-When a `switch` or `if` chain gains a branch on each new product case, or repeats across files, work through these five options in order and stop at the first one that fits. Leave a switch alone when its cases have stayed fixed for a year:
+If one rule would need several edits, use `toby-swd-campfire` to move it into one function or method. Keep a simple check like “order missing” where it applies. Two decisions can use the same field and still change separately, like a shipping fee and a label.
 
-1. **Move the branch onto the type** when the data object or a null-object stand-in can compute the answer itself.
-2. **Data-driven dispatch** (a lookup map from `kind` to a function or value) when each branch runs a small stateless behavior.
-3. **Tagged union with an exhaustive switch** guarded by `assertNever` / `assert_never` when branches read different fields per variant.
-4. **Polymorphism** (an interface with one class per case) when cases keep growing and each case keeps its own private state or dependencies.
-5. **Registry** (`registerHandler`) only when external or plugin code must add cases without editing a central file.
+## Choose a pattern
 
-Open `references/replace-the-conditional.md` when choosing between adjacent options or for frontend and backend examples.
+Start with one function. Add more structure only to solve a current problem or support a change documented in the request, a ticket, a TODO, or `git log`.
 
-When two switches on the same field compute different values (such as a fee and a label), keep them separate. Make both exhaustive with `assert_never`, a typed `Record<Kind, ...>`, or a test over all enum values. When you add a case to a conditional that repeats across files you already touch, merge the copies within `toby-swd-campfire` limits, and list copies in other files as follow-ups at `file:line`.
+- To pick one value by key, use a lookup table. It can also select a function if the functions are stateless and accept the same inputs. Each must return the same kind of result.
+- If each case has different fields, give each its own type and a tag such as `kind`. Handle every tag in a switch.
+- If the same steps always run in order, call them directly. If the steps vary and each result fits the next input, put the functions in order and run them in a loop. Make it easy to see when writes happen and what happens on failure.
+- If providers use different clients or manage their own state, choose the provider at startup. Pass one function when that's all the caller needs. Use an interface for related operations or to keep provider details out of callers.
+- Use a registry only when outside plugins must add cases without editing the central list.
 
-## Inheritance
+Open `references/replace-the-conditional.md` to compare designs or see examples. Name each operation for what it does, such as `delivery_deadline(order)`.
 
-- Implement interfaces freely (`Storage` implemented by disk, S3, and memory classes), so adding a provider adds one class without changing callers.
-- Share code through a passed-in helper object. Avoid implementation base classes and default interface methods, because base and derived classes can break each other through shared state.
-- When a framework requires a base class, mark every method `final` except the one or two methods subclasses override. Never write the same field from both parent and subclass.
+## Test the choice
 
-## Red flags
+Test the rule through every route, job, or command that uses it. If you know the next requested change, try it in a test or on a copy. If you had to repeat a rule in callers or edit unrelated steps, revise the design. Remove wrappers that only pass arguments along.
 
-- A hook or extension mechanism justified only by an unstated future case, or a forwarding layer that hides no present decision.
-- A subclass that overrides a parent method to throw `NotImplementedError` or accept narrower inputs.
+Check the order of steps, what changed after a failure, and the cases that should still work. For a fixed set of cases, use a typed table, `assert_never`, or a test for every case. Preserve the expected response to unknown input.
 
-## References
+## Share behavior
 
-Open `references/solid.md` when adding an interface or parent class, or when a plan, review, or user cites SOLID.
+Pass in a helper to share code. Avoid base classes and default interface methods for reuse. If the framework requires a base class and supports `final`, mark each method `final` unless subclasses should override it. Never let both parent and subclass write the same field.

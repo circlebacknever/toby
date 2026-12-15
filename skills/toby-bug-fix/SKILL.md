@@ -23,8 +23,16 @@ To open a skill by path, read `../<skill>/SKILL.md` relative to this skill's fol
 2. **Classify a failing test.** When the report is a test that started failing, classify it into one of the four cases in `toby-swd-testing` before editing the test or the code.
 3. **Find the cause.** Trace the failing input to the wrong output using observed evidence and `file:line` citations. State the cause before the first functional edit. A citation locates the code, and the reproduction establishes how it causes the failure. Treat an unproven cause as a guess and gather evidence.
 4. **Choose the fix.** Repair the cause where the relevant knowledge and invariants are managed. Open `toby-swd-strategy` and `toby-swd-architecture` to check the affected design, including an existing pattern you reuse. Run "Before the first edit" from `toby-swd-campfire` when nearby structure obstructs the repair. Open the applicable skills listed below. When the repair adds a feature across multiple files, switch to `toby-build` with the reproduction as criterion 1.
-5. **Prove it.** Run the reproduction before and after the fix in the form `toby-swd-testing` gives, then run the narrowest tests covering the touched code. When you wrote the test after the fix, revert the fix first to watch the test fail on the expected assertion (`before`), then restore the fix (`after`).
-6. **Check the result.** Run "After the tests pass" from `toby-swd-campfire` and compare the diff with the applicable design checks. Repair diagnostic gaps needed to understand a repeat failure, then execute the diagnostic check in `toby-swd-observability`. Inspect emitted events and preserved error causes, including context across a queue or outbound call when relevant. Report any check you couldn't run.
+5. **Prove it.** Follow “Prove a change” in `toby-swd-testing`. Run the same regression test on the original defect and on the repair. Then run the focused tests for the affected callers.
+6. **Check the repair.** Run “After the tests pass” in `toby-swd-campfire`. Check your own diff before handoff. Keep independent review read-only.
+
+## Check the repair
+
+Use the design questions in `toby-swd-architecture` to check the finished diff. Trace the repaired rule through every caller, including early returns. If a setting or provider changed, check that each deployment uses the right value and each provider still handles the same calls.
+
+If the repair changes a write or external call, simulate a failure locally and inspect what changed. If the caller retries, check for repeated effects and lost error details. Run the diagnostic check in `toby-swd-observability`, including any queue or outbound call. If the output hides the cause or the affected request, restore those details and repeat the check.
+
+After each correction, rerun the original reproduction and check the nearby callers again. Add a regression test for any new failure you found. Report any check you couldn't run.
 
 ## Investigation
 

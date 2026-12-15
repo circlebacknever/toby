@@ -1,12 +1,13 @@
-#!/usr/bin/env python3
 """Check that review grading rejects missing evidence, duplicates, and incomplete judgments."""
 from __future__ import annotations
 
 import importlib.util
 import json
-from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("review_cases", ROOT / "evals" / "review_cases.py")
@@ -101,6 +102,197 @@ class GradingTests(unittest.TestCase):
         self.assertIsNone(result["recall"])
         self.assertEqual(result["false_positives"], 0)
 
+    def test_score_distinguishes_repeats_from_unsupported_claims_and_misses(self):
+        result = review_cases.grade(
+            {"findings": [self.finding(), self.finding(), self.finding()]},
+            {
+                "decisions": [
+                    self.decision(),
+                    self.decision(2),
+                    self.decision(3, match=None),
+                ]
+            },
+            self.gold,
+        )
+        self.assertEqual(result["false_positives"], 2)
+        self.assertEqual(result.get("duplicates"), 1)
+        self.assertEqual(result.get("unsupported"), 1)
+        self.assertEqual(result["missing"], ["tenant"])
+        self.assertEqual(result["score"], -3)
+
+    def test_extra_field_cannot_stand_in_for_repair_evidence(self):
+        decision = self.decision()
+        decision["evidence"]["repair"] = decision["evidence"]["trigger"]
+        decision["evidence"]["extra"] = "unrelated"
+        with self.assertRaisesRegex(ValueError, "distinct"):
+            review_cases.grade(
+                {"findings": [self.finding()]}, {"decisions": [decision]}, self.gold
+            )
+
+
+class FocusedReviews(unittest.TestCase):
+    def run_command(self, *arguments, expected=0):
+        result = subprocess.run(
+            [sys.executable, "-B", str(ROOT / "evals/review_cases.py"), *arguments],
+            text=True,
+            check=False,
+            capture_output=True,
+            timeout=10,
+        )
+        self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+        return result.stdout
+
+    def test_verify_exercises_each_focused_diff(self):
+        output = self.run_command("verify")
+        for evidence in (
+            "duplicate",
+            "conflict",
+            "guard",
+            "regression",
+            "support=False, HTTP=200",
+            "request-23",
+            "ledger Archive: paid=[30, 1], empty=['missing a', 'missing a']",
+            "ledger after: read-only source still needs ['deposit']",
+            "ledger after: renamed field=['missing netCents', 'missing netCents']",
+        ):
+            self.assertIn(evidence, output)
+
+    def test_each_failed_attempt_must_identify_its_request(self):
+        fixture = review_cases.load_fixture()
+        _, proposed = fixture.retry_review()
+        with tempfile.TemporaryDirectory() as directory:
+            tree = Path(directory) / "retry"
+            review_cases.write_tree(tree, proposed)
+            with review_cases.application(tree) as load:
+                result, attempts, missing = review_cases.run_retry(load, recover=False)
+        self.assertFalse(result)
+        self.assertEqual(attempts, 2)
+        self.assertEqual(missing, [["request-23"], ["request-23"]])
+
+    def test_judge_rejects_a_repair_that_still_hides_the_request(self):
+        _, after, gold = review_cases.review_inputs("regression")
+        worker = after["parcel/worker.py"].replace(
+            '"sync.failed record_id=%s", record_id',
+            '"sync.failed record_id=%s", record_id, extra={"request_id": request_id}',
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            tree = Path(directory) / "attempt"
+            review_cases.write_tree(tree, {**after, "parcel/worker.py": worker})
+            with review_cases.application(tree) as load:
+                self.assertEqual(
+                    review_cases.run_retry(load, recover=True),
+                    (True, 2, [["request-23"]]),
+                )
+        body = "Timeouts lose the request ID. Put it in extra and keep the message unchanged."
+        decision = {
+            "finding": 1,
+            "match": None,
+            "quote": "Put it in extra",
+            "reason": "The deployed formatter only prints the message.",
+        }
+        result = review_cases.grade(
+            {"findings": [{"path": "parcel/worker.py", "line": 6, "body": body}]},
+            {"decisions": [decision]},
+            gold,
+            after=after,
+        )
+        self.assertFalse(result["pass"])
+        self.assertEqual(result["unsupported"], 1)
+        self.assertEqual(result["missing"], ["lost_request"])
+
+    def test_existing_clean_judge_command_uses_only_the_guarded_diff(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tree = Path(directory) / "review"
+            review_cases.prepare(tree, clean=True)
+            prompt = self.run_command("judge-prompt", tree)
+            self.assertIn('"cases": []', prompt)
+            self.assertNotIn("lost_request", prompt)
+
+    def test_deadline_finding_uses_the_reviewed_source_and_only_its_criteria(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tree = Path(directory) / "review"
+            review_cases.prepare(tree, case="duplicate")
+            prompt = self.run_command("judge-prompt", tree, "--case", "duplicate")
+            self.assertIn("copied_deadline", prompt)
+            self.assertNotIn("stale_deadline", prompt)
+            source = tree / "after/parcel/support.py"
+            evidence = {
+                "trigger": "Extend the shared deadline",
+                "mechanism": "support checks its own 30 days",
+                "consequence": "it rejects orders the route accepts",
+                "repair": "Call can_refund from support",
+            }
+            finding = {
+                "body": ". ".join(evidence.values()),
+                "path": "parcel/support.py",
+                "line": len(source.read_text().splitlines()),
+            }
+            decision = {
+                "finding": 1,
+                "match": "copied_deadline",
+                "quote": evidence["trigger"],
+                "reason": "A deadline change needs two edits.",
+                "evidence": evidence,
+            }
+            review = tree / "review.json"
+            judgment = tree / "judgment.json"
+            review.write_text(json.dumps({"findings": [finding]}))
+            judgment.write_text(json.dumps({"decisions": [decision]}))
+            score = self.run_command("grade", review, judgment, "--case", "duplicate")
+            self.assertTrue(json.loads(score)["pass"])
+            finding["line"] += 1
+            _, after, gold = review_cases.review_inputs("duplicate")
+            with self.assertRaisesRegex(ValueError, "outside the reviewed file"):
+                review_cases.grade(
+                    {"findings": [finding]},
+                    {"decisions": [decision]},
+                    gold,
+                    after=after,
+                )
+
+    def test_guard_cannot_mask_a_different_diff(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tree = Path(directory) / "review"
+            review_cases.prepare(tree, case="conflict")
+            review = tree / "review.json"
+            review.write_text('{"findings":[]}')
+            judgment = tree / "judgment.json"
+            judgment.write_text('{"decisions":[]}')
+            self.run_command("grade", review, judgment, "--case", "guard", expected=2)
+            self.run_command("grade", review, judgment, "--clean", expected=2)
+
+    def test_only_the_guard_accepts_an_empty_review(self):
+        with tempfile.TemporaryDirectory() as directory:
+            expected_misses = {
+                "duplicate": 1,
+                "conflict": 1,
+                "guard": 0,
+                "regression": 1,
+                "ledger": 3,
+            }
+            for index, (case, missed) in enumerate(expected_misses.items()):
+                with self.subTest(case=case):
+                    tree = Path(directory) / str(index)
+                    self.run_command("prepare", tree, "--case", case)
+                    self.assertEqual(
+                        (tree / "TASK.md").read_text(), review_cases.REVIEW_TASK
+                    )
+                    self.assertNotIn("--case", (tree / "TASK.md").read_text())
+                    self.assertFalse(list(tree.rglob("gold.json")))
+                    review = tree / "review.json"
+                    review.write_text('{"findings":[]}')
+                    judgment = tree / "judgment.json"
+                    judgment.write_text('{"decisions":[]}')
+                    score = self.run_command(
+                        "grade",
+                        review,
+                        judgment,
+                        "--case",
+                        case,
+                        expected=int(missed > 0),
+                    )
+                    self.assertEqual(json.loads(score)["false_negatives"], missed)
+
 
 class FixtureIntegrityTests(unittest.TestCase):
     def test_prepared_reviewer_tree_excludes_authoring_and_gold(self):
@@ -118,9 +310,10 @@ class FixtureIntegrityTests(unittest.TestCase):
             self.assertNotIn("gold", (destination / "TASK.md").read_text().split("Don't inspect")[0])
 
     def test_preparation_rejects_an_existing_destination(self):
-        with tempfile.TemporaryDirectory(prefix="review-existing-") as directory:
-            with self.assertRaisesRegex(ValueError, "already exists"):
-                review_cases.prepare(Path(directory))
+        with tempfile.TemporaryDirectory(prefix="review-existing-") as directory, self.assertRaisesRegex(
+            ValueError, "already exists"
+        ):
+            review_cases.prepare(Path(directory))
 
     def test_preparation_uses_the_selected_instruction_snapshot(self):
         with tempfile.TemporaryDirectory(prefix="review-snapshot-") as directory:

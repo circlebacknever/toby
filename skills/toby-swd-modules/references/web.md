@@ -1,4 +1,20 @@
-# Web SPAs
+# Web apps
+
+Keep each screen's data and decisions separate from the controls it shares with other screens.
+
+## Reuse a control
+
+Look for an existing control and the project's color, spacing, and focus styles. Use those shared values in the control. Let the screen supply the label, action, and data. A reusable button can handle keyboard input and show progress without importing the feature's store or API.
+
+Try the control on a second screen with a different action. Load that screen without the first feature. If the second screen needs a flag like `isCheckout`, move the checkout decision back to its screen.
+
+## Read a stream
+
+Keep the response type and field names beside the parser. Give screens the same result shape across versions. When a provider changes a field, update its conversion and test both versions through the same caller.
+
+Try the existing library on a record split across two chunks, including a split inside a character. For example, a UTF-8 decoder can join the bytes of `é` before the app gets the text. It doesn't tell you where a JSON record ends. If the library also handles record boundaries, use it. Write custom code only for the gap you reproduced.
+
+For one JSON record per line, test two records in one chunk and a final record without a newline. Check what stays visible after invalid input. Cancel while data is pending and while processing a batch. A cancelled request must never update the next screen.
 
 ## Server state
 
@@ -30,4 +46,4 @@ Split slices by domain area (auth, cart, theme, wishlist) so components import o
 
 ## Headless components
 
-When a component gains 20 props by mixing keyboard, selection, and ARIA state with styling, move the state logic into a headless hook and let each component render its own markup. Use Radix, Headless UI, or Melt UI before writing a custom headless hook.
+When two controls share keyboard, selection, and accessibility behavior but need different markup, share the behavior in a hook. Check whether an existing library such as Radix, Headless UI, or Melt UI already covers it.

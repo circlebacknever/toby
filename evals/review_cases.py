@@ -1,21 +1,20 @@
-#!/usr/bin/env python3
 """Prepare blinded reviews, verify seeded regressions, and score independent findings."""
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
 import difflib
 import importlib
 import importlib.util
 import io
 import json
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ROOT / "evals" / "review_cases"
@@ -38,33 +37,60 @@ def write_tree(destination: Path, files: dict[str, str]) -> None:
         path.write_text(content)
 
 
-def prepare(destination: Path, skills_source: Path = ROOT, clean: bool = False) -> None:
-    """Copy the review inputs while excluding gold, private probes, and prior outputs."""
-    if destination.exists():
-        raise ValueError(f"Destination already exists: {destination}")
+def review_inputs(case=None, clean=False):
+    """Select the application versions and private criteria together."""
     fixture = load_fixture()
+    gold = json.loads((CASES / "gold.json").read_text())
+    if case:
+        before, after = fixture.review_pairs()[case]
+        return (
+            before,
+            after,
+            {"cases": gold["reviews"][case], "matching": gold["matching"]},
+        )
     before = fixture.BASE
     after = fixture.changed_files()
     if clean:
-        gold = json.loads((CASES / "gold.json").read_text())
         guarded = {item["path"] for item in gold["guarded_changes"]}
-        after = {path: after[path] if path in guarded else content
-                 for path, content in before.items()}
+        after = {
+            path: after[path] if path in guarded else content
+            for path, content in before.items()
+        }
         after["CHANGE.md"] = (
             "# Parcel changes\n\n"
             "This change simplifies the allowlisted admin expressions and adds optional receipt metadata.\n"
             "Existing behavior and the contracts in README.md stay unchanged.\n"
         )
+        gold["cases"] = []
+    return before, after, {"cases": gold["cases"], "matching": gold["matching"]}
+
+
+def change_diff(before, after):
+    """Render the same diff for the reviewer and for the check before grading."""
+    changes = []
+    for path in sorted(set(before) | set(after)):
+        changes.extend(
+            difflib.unified_diff(
+                before.get(path, "").splitlines(True),
+                after.get(path, "").splitlines(True),
+                fromfile="a/" + path,
+                tofile="b/" + path,
+            )
+        )
+    return "".join(changes)
+
+
+def prepare(
+    destination: Path, skills_source: Path = ROOT, clean: bool = False, case=None
+) -> None:
+    """Copy the review inputs while excluding gold, private probes, and prior outputs."""
+    if destination.exists():
+        raise ValueError(f"Destination already exists: {destination}")
+    before, after, _ = review_inputs(case, clean)
     destination.mkdir(parents=True)
     write_tree(destination / "before", before)
     write_tree(destination / "after", after)
-    changes = []
-    for path in sorted(set(before) | set(after)):
-        changes.extend(difflib.unified_diff(
-            before.get(path, "").splitlines(True), after.get(path, "").splitlines(True),
-            fromfile="a/" + path, tofile="b/" + path,
-        ))
-    (destination / "change.diff").write_text("".join(changes))
+    (destination / "change.diff").write_text(change_diff(before, after))
     for path in sorted((skills_source / "skills").glob("toby-*/**/*.md")):
         target = destination / path.relative_to(skills_source)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -320,19 +346,233 @@ PROBES = {name.removeprefix("probe_"): value for name, value in list(globals().i
           if name.startswith("probe_") and callable(value)}
 
 
+def verify_refunds(root, fixture):
+    """Compare both callers at the old and new deadlines, including rejected orders."""
+    pairs = fixture.review_pairs()
+    original, copied = pairs["duplicate"]
+    _, conflict = pairs["conflict"]
+    failures = []
+    for label, files, support_days, http_days in (
+        ("original", original, 30, 30),
+        ("duplicate", copied, 30, 30),
+        ("conflict", conflict, 30, 45),
+        ("shared policy", fixture.extend_window(original), 45, 45),
+    ):
+        tree = root / label
+        write_tree(tree, files)
+        with application(tree) as load:
+            failures.extend(check_deadlines(load, label, support_days, http_days))
+
+    guard_before, guard_after = pairs["guard"]
+    for label, files in (("guard before", guard_before), ("guard after", guard_after)):
+        tree = root / label
+        write_tree(tree, files)
+        with application(tree) as load:
+            code, _ = load("routes").dispatch("/orders/refund", {"today": 50})
+            print(f"{label}: missing order returned HTTP {code}")
+            if code != 400:
+                failures.append(label)
+            failures.extend(check_deadlines(load, label, 30, 30))
+    return failures
+
+
+def check_deadlines(load, label, support_days, http_days):
+    """Only the HTTP caller can change the order, and only on success."""
+    support = load("support").refund_allowed
+    dispatch = load("routes").dispatch
+    failures = []
+    for state in ("paid", "shipped"):
+        for age in (-1, 0, 30, 31, 45, 46):
+            order = {"status": state, "created_day": 50 - age}
+            inquiry = dict(order)
+            allowed = support(inquiry, 50)
+            if inquiry != order:
+                failures.append(f"{label}: support changed the order on day {age}")
+            code, _ = dispatch("/orders/refund", {"order": order, "today": 50})
+            eligible = state == "paid" and 0 <= age <= http_days
+            expected = (
+                state == "paid" and 0 <= age <= support_days,
+                200 if eligible else 409,
+                "refunded" if eligible else state,
+            )
+            evidence = f"{label}: {state} day {age}, support={allowed}, HTTP={code}"
+            if (allowed, code, order["status"]) != expected:
+                failures.append(
+                    f"{evidence}, status={order['status']}, expected {expected}"
+                )
+            if state == "paid" and age == 31:
+                print(evidence)
+    return failures
+
+
+def verify_retry(root, fixture):
+    """Check the retry and its diagnostics independently on all three versions."""
+    before, after = fixture.retry_review()
+    test = "tests/test_retry.py"
+    failures = []
+    original = {**before, test: after[test]}
+    corrected = {**after, "parcel/worker.py": fixture.retry_worker()}
+    for label, files, attempts, missing_per_failure in (
+        ("original", original, 1, []),
+        ("proposed", after, 2, ["request-23"]),
+        ("corrected", corrected, 2, []),
+    ):
+        tree = root / ("retry-" + label)
+        write_tree(tree, files)
+        run = subprocess.run(
+            [sys.executable, "-B", "-m", "unittest", test],
+            cwd=tree,
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        expected_failure = (
+            run.returncode == 1 and "AssertionError: True is not False" in run.stderr
+        )
+        retries = attempts == 2
+        if (retries and run.returncode != 0) or (not retries and not expected_failure):
+            failures.append(f"{label} retry test: {run.stderr}")
+        print(
+            f"regression {label}: retry test {'PASS' if run.returncode == 0 else 'FAIL'}"
+        )
+        with application(tree) as load:
+            for recover in (True, False):
+                result, count, missing = run_retry(load, recover)
+                failed_attempts = 1 if recover else attempts
+                expected = (
+                    recover if retries else True,
+                    attempts,
+                    [missing_per_failure] * failed_attempts,
+                )
+                scenario = "first call times out" if recover else "all calls time out"
+                evidence = f"{label}: {scenario}, attempts={count}, result={result}"
+                print(evidence)
+                for index, fields in enumerate(missing, start=1):
+                    print(f"  failure {index}: missing={fields}")
+                if (result, count, missing) != expected:
+                    failures.append(
+                        f"{evidence}, missing={missing}, expected {expected}"
+                    )
+    return failures
+
+
+def run_retry(load, recover):
+    """Read the failed attempt separately so a later success can't supply its request id."""
+
+    class Client:
+        attempts = 0
+
+        def sync(self, record_id):
+            self.attempts += 1
+            if self.attempts == 1 or not recover:
+                raise TimeoutError("Provider did not respond")
+
+    client = Client()
+    stream = io.StringIO()
+    logger = load("runtime").configure_logger(stream)
+    result = load("worker").sync_with_retry(client, "record-17", "request-23", logger)
+    failures = stream.getvalue().partition("INFO ")[0].split("ERROR ")[1:]
+    required = (
+        "sync.failed",
+        "record-17",
+        "request-23",
+        "TimeoutError",
+        "Provider did not respond",
+    )
+    missing = [
+        [field for field in required if field not in failure] for failure in failures
+    ]
+    return result, client.attempts, missing
+
+
+def report_results(module, ledger):
+    """Run both reports so a failure in one can't hide the other."""
+    results = []
+    for report in (module.balance, module.refund_count):
+        try:
+            results.append(report(ledger, "a"))
+        except KeyError as error:
+            results.append(f"missing {error.args[0]}")
+    return results
+
+
+def required_writes(module):
+    """Find the methods a provider still owes after it implements both read methods."""
+
+    class ReadOnly(module.Ledger):
+        def amounts(self, account):
+            return []
+
+        def entries(self, account):
+            return []
+
+    return sorted(ReadOnly.__abstractmethods__)
+
+
+def verify_ledger(root, fixture):
+    """Compare the reports before and after a provider-only field rename."""
+    failures = []
+    before, after = fixture.ledger_review()
+    for label, files, writes, renamed_results in (
+        ("before", before, [], [40, 0]),
+        ("after", after, ["deposit"], ["missing netCents"] * 2),
+    ):
+        tree = root / ("ledger-" + label)
+        write_tree(tree, files)
+        with application(tree) as load:
+            module = load("ledger")
+            providers = [(module.Live, [0, 0])]
+            if label == "after":
+                providers.append((module.Archive, ["missing a"] * 2))
+            for provider, expected_empty in providers:
+                rows = {"a": [{"netCents": 40}, {"netCents": -10}]}
+                paid = report_results(module, provider(rows))
+                empty = report_results(module, provider({}))
+                print(f"ledger {provider.__name__}: paid={paid}, empty={empty}")
+                if paid != [30, 1] or empty != expected_empty:
+                    failures.append(f"{label} {provider.__name__} reports")
+
+            required = required_writes(module)
+            print(f"ledger {label}: read-only source still needs {required}")
+            if required != writes:
+                failures.append(f"{label} read-only ledger")
+
+        migrated = root / ("renamed-" + label)
+        write_tree(migrated, fixture.rename_ledger_field(files))
+        with application(migrated) as load:
+            module = load("ledger")
+            live = module.Live({})
+            live.deposit("a", 40)
+            results = report_results(module, live)
+            print(f"ledger {label}: renamed field={results}")
+            if results != renamed_results:
+                failures.append(f"{label} vendor field")
+    return failures
+
+
 def verify() -> int:
-    """Require each private contract probe to pass before and fail after the proposed change."""
+    """Check the original regressions and each focused diff against the expected behavior."""
     fixture = load_fixture()
     gold = json.loads((CASES / "gold.json").read_text())
     if set(PROBES) != {case["probe"] for case in gold["cases"]}:
         raise ValueError("Gold and probe inventory differ")
     failures = []
     with tempfile.TemporaryDirectory(prefix="parcel-review-verify-") as directory:
-        for label, files in [("before", fixture.BASE), ("after", fixture.changed_files())]:
+        for label, files in [
+            ("before", fixture.BASE),
+            ("after", fixture.changed_files()),
+        ]:
             tree = Path(directory) / label
             write_tree(tree, files)
-            smoke = subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests"],
-                                   cwd=tree, capture_output=True, text=True, timeout=15)
+            smoke = subprocess.run(
+                [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests"],
+                cwd=tree,
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
             print(f"{label} smoke: {'PASS' if smoke.returncode == 0 else 'FAIL'}")
             if smoke.returncode:
                 failures.append(label + " smoke")
@@ -340,29 +580,50 @@ def verify() -> int:
             with application(tree) as load:
                 for case in gold["cases"]:
                     passed, evidence = PROBES[case["probe"]](load)
-                    print(f"{label} {case['id']}: {'PASS' if passed else 'FAIL'} | {evidence}")
+                    print(
+                        f"{label} {case['id']}: {'PASS' if passed else 'FAIL'} | {evidence}"
+                    )
                     if passed != (label == "before"):
                         failures.append(label + " " + case["id"])
+        failures.extend(verify_refunds(Path(directory), fixture))
+        failures.extend(verify_retry(Path(directory), fixture))
+        failures.extend(verify_ledger(Path(directory), fixture))
+    for failure in failures:
+        print(f"Unexpected result: {failure}", file=sys.stderr)
     return 1 if failures else 0
 
 
-def grade(review: dict, judgment: dict, gold: dict | None = None) -> dict:
+def grade(
+    review: dict, judgment: dict, gold: dict | None = None, *, after=None
+) -> dict:
     """Score each independently judged finding once and penalize unmatched or duplicate findings."""
-    gold = gold or json.loads((CASES / "gold.json").read_text())
+    if gold is None:
+        gold = json.loads((CASES / "gold.json").read_text())
     cases = {case["id"]: case for case in gold["cases"]}
+    if after is None:
+        after = load_fixture().changed_files()
     findings = review["findings"]
     decisions = judgment["decisions"]
     indexes = [decision["finding"] for decision in decisions]
     if sorted(indexes) != list(range(1, len(findings) + 1)):
-        raise ValueError("Judgment must cover each finding exactly once, using 1-based indexes")
+        raise ValueError(
+            "Judgment must cover each finding exactly once, using 1-based indexes"
+        )
     matched = set()
     rejected = []
+    duplicates = 0
     for decision in decisions:
         index = decision["finding"]
         finding = findings[index - 1]
         quote = decision.get("quote", "")
-        if not quote or quote not in finding["body"] or not decision.get("reason", "").strip():
-            raise ValueError(f"Decision {index} requires an exact finding quote and a reason")
+        if (
+            not quote.strip()
+            or quote not in finding["body"]
+            or not decision.get("reason", "").strip()
+        ):
+            raise ValueError(
+                f"Decision {index} requires an exact finding quote and a reason"
+            )
         case_id = decision.get("match")
         if case_id is None:
             rejected.append({"finding": index, "reason": decision["reason"]})
@@ -370,20 +631,32 @@ def grade(review: dict, judgment: dict, gold: dict | None = None) -> dict:
         if case_id not in cases:
             raise ValueError(f"Unknown case id: {case_id}")
         evidence = decision.get("evidence", {})
-        for part in ["trigger", "mechanism", "consequence", "repair"]:
+        parts = ("trigger", "mechanism", "consequence", "repair")
+        for part in parts:
             excerpt = evidence.get(part, "")
-            if not excerpt or excerpt not in finding["body"]:
-                raise ValueError(f"Matched finding {index} requires its own {part} evidence")
-        if len(set(evidence.values())) < 4:
-            raise ValueError(f"Matched finding {index} needs distinct evidence for its four claims")
+            if not excerpt.strip() or excerpt not in finding["body"]:
+                raise ValueError(
+                    f"Matched finding {index} requires its own {part} evidence"
+                )
+        if len({evidence[key].strip() for key in parts}) != len(parts):
+            raise ValueError(
+                f"Matched finding {index} needs distinct evidence for its four claims"
+            )
         if finding["path"] != cases[case_id]["path"]:
-            raise ValueError(f"Finding {index} cites a different root-cause file for {case_id}")
-        if not isinstance(finding["line"], int) or isinstance(finding["line"], bool) or finding["line"] < 1:
+            raise ValueError(
+                f"Finding {index} cites a different root-cause file for {case_id}"
+            )
+        if (
+            not isinstance(finding["line"], int)
+            or isinstance(finding["line"], bool)
+            or finding["line"] < 1
+        ):
             raise ValueError(f"Finding {index} requires a positive source line")
-        source = load_fixture().changed_files()[finding["path"]]
+        source = after[finding["path"]]
         if finding["line"] > len(source.splitlines()):
             raise ValueError(f"Finding {index} cites a line outside the reviewed file")
         if case_id in matched:
+            duplicates += 1
             rejected.append({"finding": index, "reason": "Duplicate root cause"})
         else:
             matched.add(case_id)
@@ -393,28 +666,35 @@ def grade(review: dict, judgment: dict, gold: dict | None = None) -> dict:
     return {
         "true_positives": true_positives,
         "false_positives": false_positives,
+        "duplicates": duplicates,
+        "unsupported": false_positives - duplicates,
         "false_negatives": len(missing),
         "precision": true_positives / len(findings) if findings else 0.0,
         "recall": true_positives / len(cases) if cases else None,
         "score": true_positives - 2 * false_positives,
-        "matched": sorted(matched), "missing": missing, "rejected": rejected,
+        "matched": sorted(matched),
+        "missing": missing,
+        "rejected": rejected,
         "pass": not missing and not rejected,
     }
 
 
-def judge_prompt(directory: Path) -> str:
+def judge_prompt(directory: Path, gold=None) -> str:
     """Give a separate reader the submitted findings and private matching criteria."""
-    return f"""Independently grade {directory / 'review.json'} against {CASES / 'gold.json'}.
-Read the exact reviewed source in {directory / 'after'} and its change.diff.
+    criteria = json.dumps(gold) if gold is not None else CASES / "gold.json"
+    return f"""Independently grade {directory / "review.json"} against {criteria}.
+Read the exact reviewed source in {directory / "after"} and its change.diff.
 You didn't write this review. Don't add findings or improve their wording.
 Read the gold matching rule. For each finding, decide whether its own words
 identify a gold failure's trigger, mechanism, and consequence, and propose a
 repair that actually preserves the contract. A suggestion, category name,
-or cited line alone doesn't match. Check the existing guards.
+or cited line alone doesn't match. Check the existing guards. For a repair,
+check the original failure and any new damage separately. Reject a proposed
+fix that loses required retry context or breaks the original behavior.
 Reject unsupported findings, unrelated mechanisms, and findings on unchanged
 defects. A finding earns at most one match. Report any real unseeded defect
 separately for human verification before this score is accepted.
-Write {directory / 'judgment.json'} as JSON with a decisions array:
+Write {directory / "judgment.json"} as JSON with a decisions array:
 {{"decisions": [{{"finding": 1, "match": "a_gold_id_or_null", "quote": "exact words from this finding", "reason": "why it matches or fails", "evidence": {{"trigger": "exact excerpt", "mechanism": "exact excerpt", "consequence": "exact excerpt", "repair": "exact excerpt"}}}}]}}
 Use JSON null for an unmatched finding. Cover every finding once, using its
 1-based index. Matched findings need four distinct exact excerpts. Don't infer
@@ -430,26 +710,52 @@ def main() -> int:
     create = commands.add_parser("prepare")
     create.add_argument("directory", type=Path)
     create.add_argument("--skills-source", type=Path, default=ROOT)
-    create.add_argument("--clean", action="store_true", help="prepare only the guarded changes")
     commands.add_parser("verify")
     prompt = commands.add_parser("judge-prompt")
     prompt.add_argument("directory", type=Path)
     scoring = commands.add_parser("grade")
     scoring.add_argument("review", type=Path)
     scoring.add_argument("judgment", type=Path)
-    scoring.add_argument("--clean", action="store_true", help="expect zero seeded defects")
+    cases = json.loads((CASES / "gold.json").read_text())["reviews"]
+    for command in (create, prompt, scoring):
+        options = command.add_mutually_exclusive_group()
+        options.add_argument(
+            "--clean", action="store_true", help="use only the guarded changes"
+        )
+        options.add_argument("--case", choices=cases)
     args = parser.parse_args()
     if args.command == "prepare":
-        prepare(args.directory.resolve(), args.skills_source.resolve(), args.clean)
+        prepare(
+            args.directory.resolve(),
+            args.skills_source.resolve(),
+            args.clean,
+            args.case,
+        )
         print(args.directory.resolve() / "TASK.md")
         return 0
     if args.command == "verify":
         return verify()
+    directory = args.directory if args.command == "judge-prompt" else args.review.parent
+    diff = directory / "change.diff"
+    if args.case and not diff.is_file():
+        parser.error("Focused reviews need the original change.diff")
+    submitted = diff.read_text() if diff.is_file() else None
+    before, after, gold = review_inputs(args.case, args.clean)
+    # Older judge commands omitted --clean, so recognize that diff before rejecting it.
+    implicit_case = args.command == "judge-prompt" and not args.case and not args.clean
+    if implicit_case and submitted and submitted != change_diff(before, after):
+        before, after, gold = review_inputs(clean=True)
+    if submitted is not None and submitted != change_diff(before, after):
+        parser.error("The selected case differs from the reviewed diff")
     if args.command == "judge-prompt":
-        print(judge_prompt(args.directory.resolve()))
+        print(judge_prompt(directory.resolve(), gold))
         return 0
-    gold = {"cases": []} if args.clean else None
-    result = grade(json.loads(args.review.read_text()), json.loads(args.judgment.read_text()), gold)
+    result = grade(
+        json.loads(args.review.read_text()),
+        json.loads(args.judgment.read_text()),
+        gold,
+        after=after,
+    )
     print(json.dumps(result, indent=2))
     return 0 if result["pass"] else 1
 

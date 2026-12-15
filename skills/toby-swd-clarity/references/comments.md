@@ -1,4 +1,4 @@
-# Comments and obviousness
+# Useful comments
 
 Open this file when adding or editing a comment, a docstring, or control flow that a reader could misread.
 
@@ -9,11 +9,22 @@ Write an interface comment at the entry point that states behavior, arguments, r
 Every other comment must add information the code and types can't express:
 
 - **Field, argument, and return comments** state units, inclusive or exclusive bounds, what `null` or empty means, and invariants (`// Null while the request is loading or after it fails.`). Omit the comment when the name and type state the whole contract.
-- **Why comments** inside a function explain why a block exists or why you chose a non-obvious approach, citing the issue tracker when a bug fix looks unusual.
+- Explain what would break if someone removed a surprising step. A ticket or review link can give the history. State the reason where the reader needs it, even when you cite a standard or a teammate.
 
-Delete commented-out code and comments that only restate the code. Document each decision once where a reader looks first: point call sites to the called function's docstring, and record cross-module constraints in the module's `AGENTS.md` (`toby-swd-docs`). Never put secrets, tokens, or personal data in comments or logs.
+## Explain the reason
 
-## Obviousness
+A cache update can look redundant if a reader misses the order of events.
+
+```python
+# A reader can refill the cache with the old price until the transaction commits.
+transaction.on_commit(lambda: prices.invalidate(product_id))
+```
+
+Check that the comment still matches the code after the edit. If the callback now runs before commit, investigate the order before changing the comment. Remove stale advice and references that only say who requested the change.
+
+Delete commented-out code and comments that only restate the code. Explain each decision once. Point callers to the function’s docstring. Record rules that span modules in the module’s `AGENTS.md` (`toby-swd-docs`). Never put secrets, tokens, or personal data in comments or logs.
+
+## Check the code
 
 Reread touched code as a developer new to the file, and fix these four traps:
 

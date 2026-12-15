@@ -6,9 +6,15 @@ Run: python3 tests/test-validator-checks.py
 """
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
+import json
+import shutil
 import sys
+import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("v", REPO_ROOT / "scripts" / "validate-skills.py")
@@ -69,10 +75,8 @@ warnings: list[str] = []
 v.check_reference_reachability(errors, warnings)
 check("no reference points at a missing file", not errors, str(errors[:2]))
 
-fixture = REPO_ROOT / "tests" / "fixtures" / "reference-miss.md"
-fixture.write_text("Read `references/does-not-exist.md` for the worked cases.\n")
-check("prefixed citation is read", bool(v.REFERENCE_RE.search(fixture.read_text())))
-fixture.unlink()
+citation = "Read `references/does-not-exist.md` for the worked cases."
+check("prefixed citation is read", bool(v.REFERENCE_RE.search(citation)))
 
 # toby-game cited a bare `visual-identity.md`, the file was deleted with the rest
 # of the skill and left out of the rebuild, and this check read neither the
@@ -147,6 +151,111 @@ check("no description names a wrapped skill", not backtick_errors, str(backtick_
 paths = {p.name for p in v.prose_paths()}
 check("repo-root markdown is scanned", "README.md" in paths)
 check("generated AGENTS.md is not scanned twice", "AGENTS.md" not in paths)
+
+runner_spec = importlib.util.spec_from_file_location(
+    "runner", REPO_ROOT / "evals/run.py"
+)
+runner = importlib.util.module_from_spec(runner_spec)
+runner_spec.loader.exec_module(runner)
+probe = runner.load("probe", REPO_ROOT / "scripts/trigger-probe.py")
+
+with tempfile.TemporaryDirectory() as directory:
+    skills = Path(directory) / "skills"
+    for name in v.INVOKE_ONLY_SKILLS:
+        shutil.copytree(REPO_ROOT / "skills" / name, skills / name)
+    game = skills / "toby-game"
+    policy = game / "agents/openai.yaml"
+    original = policy.read_text()
+    for module, command in ((v, "validator"), (runner.validate, "gates")):
+        for implicit in (False, True):
+            policy.write_text(
+                original.replace(
+                    "allow_implicit_invocation: false",
+                    f"allow_implicit_invocation: {str(implicit).lower()}",
+                )
+            )
+            output = io.StringIO()
+            baseline = json.loads(runner.GATES_FILE.read_text())
+            with (
+                patch.object(module, "REPO_ROOT", Path(directory)),
+                patch.object(module, "skill_dirs", return_value=[game]),
+                patch.object(sys, "argv", ["validate-skills.py"]),
+                patch.object(runner, "snapshot", return_value=baseline),
+                patch.object(runner, "run_script"),
+                contextlib.redirect_stdout(output),
+                contextlib.redirect_stderr(output),
+                contextlib.ExitStack() as stack,
+            ):
+                for name in vars(module):
+                    if name.startswith("check_") and name not in {
+                        "check_invoke_only",
+                        "check_required",
+                    }:
+                        stack.enter_context(patch.object(module, name))
+                status = v.main() if command == "validator" else runner.gates(False)
+            check(
+                f"{command} checks game policy with implicit invocation={implicit}",
+                status == int(implicit)
+                and ("toby-game" in output.getvalue()) == implicit,
+            )
+
+names = {d.name for d in v.skill_dirs()}
+check(
+    "all 31 skills have a description",
+    len(names) == 31
+    and all(
+        v.description_text((d / "SKILL.md").read_text()).strip() for d in v.skill_dirs()
+    ),
+)
+cases = runner.expected_sets()
+check(
+    "the suite includes every original scenario",
+    set(cases) == {f"P{i}" for i in range(1, 26)} | {f"N{i}" for i in range(1, 8)},
+)
+check(
+    "all directives refer to installed names",
+    all(group <= names for row in cases.values() for group in row.values()),
+)
+boundaries = (REPO_ROOT / "evals/boundaries.md").read_text()
+check(
+    "the boundary table covers every skill once",
+    all(boundaries.count(f"| `{name}` |") == 1 for name in names),
+)
+for host in probe.HOSTS:
+    listed = set(probe.listing(host))
+    optional = set(v.INVOKE_ONLY_SKILLS)
+    check(
+        f"{host} lists the expected descriptions",
+        listed == (names if host == "Kiro" else names - optional),
+    )
+    missing = {
+        key for key, row in cases.items() if not row.get("Required", set()) <= listed
+    }
+    check(f"{host} lists required skills for every scenario", not missing, str(missing))
+    check(
+        f"{host} limits automatic selection",
+        set(probe.eligible(host)) == names - optional,
+    )
+    check(
+        f"{host} accepts explicit commands for all skills",
+        all(probe.eligible(host, name) == [name] for name in names),
+    )
+
+experiment = (REPO_ROOT / "skills/toby-swd-experiment/SKILL.md").read_text()
+environment = (REPO_ROOT / "skills/toby-swd-environment/SKILL.md").read_text()
+check(
+    "the experiment checks permissions before the first edit",
+    "`toby-swd-environment`" in v.body_of(experiment).split("## Loop")[0],
+)
+check(
+    "a prototype needs approval for a new package and a live call",
+    "ask before installing" in environment.lower()
+    and "ask before contacting" in environment.lower(),
+)
+check(
+    "the chosen behavior goes through the build checks",
+    "`toby-build`" in experiment.split("## Finish")[-1],
+)
 
 print()
 if failures:

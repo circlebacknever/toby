@@ -1,8 +1,13 @@
 # Design note
 
-This file has the rules for a design note written in chat. Open it when a user asks which design to pick, or when a report explains a design choice.
+Explain the choice in terms of what changes for the person using or editing the code.
 
-- Put the recommendation and its main reason in the first sentence, such as "Use an `audit_log` table, because the monthly report reads events by date."
-- Describe each approach once, then compare them on the facts the user and the code give, one fact per sentence.
-- Don't add a column, an index, a volume, or a cost that the request and the code don't show.
-- State the fact behind each likely next change, such as "Finance asked for refund events in the same history."
+Start with the recommendation and the reason. Use one real example from the request or code. If you mention a design pattern, explain what it lets someone do here.
+
+> Put the refund deadline in `refund_deadline(order)`. The web route and the nightly job both check it. If the deadline changes, we can update one function.
+
+When two choices matter, compare them on the same example. Describe each once. Give the source for any expected change. Don't invent traffic, costs, database fields, or future requirements.
+
+> Finance asked to see refund events alongside payments. Use the existing audit log so the monthly report can read both in one query. A separate refund log would require the report to combine two sets of results.
+
+Before sending, check whether the reader can tell what you recommend, what happens, and why. Leave routine design checks out of the reply.

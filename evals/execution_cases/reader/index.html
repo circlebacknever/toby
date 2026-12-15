@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relay</title>
+  <link rel="stylesheet" href="/shared/theme.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg aria-hidden="true" viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor">
+        <ellipse cx="14" cy="14" rx="13" ry="6" transform="rotate(-38 14 14)"/>
+        <ellipse cx="14" cy="14" rx="13" ry="6" transform="rotate(38 14 14)"/>
+        <circle cx="14" cy="14" r="2" fill="currentColor"/>
+      </svg>
+      relay<span>.</span>
+    </div>
+    <nav aria-label="Station">
+      <a href="/log">Station log</a>
+      <a href="/crew">Crew</a>
+    </nav>
+  </header>
+  <main>
+    <div class="toolbar">
+      <div>
+        <small>Ground station · 04</small>
+        <h1></h1>
+      </div>
+      <div class="actions">
+        <span role="status" data-state="ready">Ready</span>
+        <button type="button">Refresh</button>
+      </div>
+    </div>
+    <div class="panels">
+      <section aria-labelledby="list-title">
+        <h2 id="list-title"></h2>
+        <ol></ol>
+        <p class="empty ready">Refresh to load the latest entries.</p>
+        <p class="empty loading">Waiting for the first entry.</p>
+        <p class="empty stopped">Refresh to start again.</p>
+      </section>
+      <aside aria-label="Current pass">
+        <small>Current pass</small>
+        <h2>Aurora 7</h2>
+        <svg viewBox="0 0 240 116" role="img" aria-label="Aurora 7 is approaching peak elevation">
+          <g fill="none" stroke="currentColor">
+            <path d="M10 98H230M65 98V12M120 98V12M175 98V12" opacity=".23"/>
+            <path d="M10 98Q120 -60 230 98" stroke-dasharray="4 5" opacity=".66"/>
+            <path d="M10 98Q50.7 39.54 91.4 24.34" stroke-width="2"/>
+            <circle cx="91.4" cy="24.34" r="10" opacity=".45"/>
+            <circle cx="91.4" cy="24.34" r="4" fill="currentColor"/>
+          </g>
+        </svg>
+        <dl>
+          <dt>Contact window</dt><dd>14 min</dd>
+          <dt>Peak elevation</dt><dd>68°</dd>
+        </dl>
+      </aside>
+    </div>
+  </main>
+  <script type="module">
+    import { bindAction } from '/shared/control.mjs'
+    const link = document.querySelector('a[href="' + location.pathname + '"]')
+    link.setAttribute('aria-current', 'page')
+    document.title = link.textContent + ' · Relay'
+    document.querySelector('h1').textContent = link.textContent
+    const screen = await import(location.pathname + '.mjs')
+    document.querySelector('#list-title').textContent = screen.title
+    const list = document.querySelector('ol')
+    bindAction(document.querySelector('button'), document.querySelector('[role=status]'), async signal => {
+      list.replaceChildren()
+      await screen.load(signal, text => {
+        const item = document.createElement('li')
+        item.textContent = text
+        list.append(item)
+      })
+    })
+  </script>
+</body>
+</html>

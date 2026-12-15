@@ -20,7 +20,7 @@ Change the structure of code so the next change costs less, while keeping observ
 - Decide the target design before the first edit, then move the code all the way to it.
 - Keep each step small enough that a failing test points to that step. When a step fails, revert it and take a smaller step.
 - Keep refactoring and behavior changes separate. When the work needs a behavior change, state it and run that change under `toby-build` or `toby-bug-fix`.
-- Measure the gain by a count that dropped: lines, branches, tools, or files you must edit when a rule changes. "Clearer" and "more idiomatic" don't count on their own, and "Nothing worth refactoring" is a complete answer.
+- For a requested replacement, verify every job on the new tool. For optional cleanup, show what gets easier. Count the tools needed or the places a rule change requires you to edit. Check whether a new reader can predict the result. Skip optional changes if neither improves.
 
 ## Tactical or strategic
 
@@ -33,7 +33,7 @@ State `Mode: cleanup (tactical)` or `Mode: cleanup (strategic)` in one line. The
 
 When a strategic condition appears mid-refactor, say so and treat the rest of the work as strategic.
 
-For a tool switch, make the new tool handle every job the old tool did using its own standard API and layout. Remove the old tool with its configs and dependencies, and port test assertions when switching test runners. When the request doesn't name the new tool or end state, ask one question in the first sentence and recommend the option that removes the old tool.
+For a tool switch, make the new tool handle every job the old tool did using its own standard API and layout. Remove the old tool with its configs and dependencies, and port test assertions when switching test runners. If the request leaves the tool or goal open, ask one question in the first sentence. Recommend the option that removes the old tool.
 
 ## Steps
 
@@ -55,7 +55,7 @@ Open each skill at `../<skill>/SKILL.md` that the target design needs:
 
 ## Behavior drift
 
-Ship a step only when a passing test asserts the behavior it touches, or when the step is a pure rename, dead-code deletion, or equivalent swap whose edge case you quote as impossible (such as `"non-null string typed by schema"`). Check these edge cases before shipping a swap or extraction:
+Require a passing test for the behavior each step affects. Exceptions cover pure renames, dead code removal, and equivalent swaps where an edge case can't happen. For a swap, cite the reason, such as a schema that rejects null strings. Check these cases before a swap or extraction.
 
 - **Idiom swap:** null, undefined, and empty handling, iteration order, short-circuiting, laziness, and thrown exception types all match.
 - **Library substitution:** error type and message, ordering, stability, locale, timezone, precision, linear vs. quadratic growth, and sync vs. async execution all match.
@@ -66,7 +66,7 @@ Ship a step only when a passing test asserts the behavior it touches, or when th
 ## Keep
 
 - Explicit error handling for failures that can occur. Collapsing distinct error paths is a behavior change.
-- Slightly longer code that keeps a state change visible.
+- Extra lines that make a write or failure easier to find. For a readability change, compare the same input before and after. Can a reader locate the first write and predict what survives a failure? Check the answer against a trace. Distinguish your own reading from an independent reader's answer.
 - Every test assertion that checks behavior through the public interface.
 
 ## Bugs on the way
@@ -75,4 +75,4 @@ Don't fix a bug or security issue inside a refactoring step, because that change
 
 ## Final response
 
-Lead with the target design, whether the code matches it, and the change it makes cheaper. List the refactoring steps you applied, any tests you added, any edge cases or steps you left out for lack of tests, and any bugs or follow-ups at `file:line`.
+Say whether you reached the target and give one example of what got easier. List the steps and tests you added. Say which cases or steps you skipped because you lacked tests. Cite bugs or follow-ups at `file:line`.
