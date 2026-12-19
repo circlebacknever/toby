@@ -17,9 +17,13 @@ Declare external packages in the project’s dependency manifest. Update its loc
 
 ## Config
 
-Ask who changes each value and why. Open `references/config.md` for settings, credentials, and provider selection. If operators need to change a value between deployments, read it from the environment even if only one function uses it. Keep business rules in code and customer choices in product data.
+Ask who changes each value and why. Open `references/config.md` for settings, credentials, and provider selection.
 
-Read and validate settings once at startup in the config module. Check for stray `os.environ`, `process.env`, or `import.meta.env` reads. Keep environment names out of business rules. Never put secrets in public bundles, errors, logs, or serialized config.
+If operators need to change a value between deployments, read it from the environment even if only one function uses it. Keep business rules in code and customer choices in product data.
+
+Validate settings in one config module at startup, before accepting work. Check other modules for `os.environ`, `process.env`, or `import.meta.env` reads.
+
+Keep environment names out of business rules. Never put secrets in public bundles, errors, logs, or serialized config.
 
 For a changed setting, start the same code with two valid values and verify the effect. For providers, inspect the outgoing call for each configuration. Verify that invalid settings stop startup before the first request.
 
@@ -29,11 +33,13 @@ Read database, cache, queue, and API URLs and credentials from config. Check the
 
 ## Build, release, run
 
-Run database migrations in the deploy release step, and don't run them during web worker startup (single-host Kamal setups are the one exception). Check startup code for `migrate`, `db.create_all()`, or `sequelize.sync()`.
+Run database migrations in the deploy release step so web workers don't each try to change the schema at startup. Check startup code for `migrate`, `db.create_all()`, or `sequelize.sync()`. Single-host Kamal setups are the exception to this startup rule.
 
 ## Processes
 
-Put state that a later request needs in a database, Redis, or object storage. Never keep cross-request state in module-level variables, in-memory sessions, or container-local disk without a persistent volume. Pure computation caches (`lru_cache`) with bounded size may stay in memory.
+Store data a later request needs in a database, Redis, or object storage. Another worker may handle the request.
+
+Avoid module-level state, in-memory sessions, and container disk without a persistent volume. A bounded cache of pure computations (`lru_cache`) can stay in memory because a worker can recompute the value.
 
 ## Port binding
 
@@ -41,7 +47,7 @@ Read the listening port from config (`PORT`), and check `listen()` or `run()` ca
 
 ## Concurrency
 
-Run new consumers and scheduled tasks in the repo's worker process or platform scheduler. Never start them inside web startup hooks that every process, console, and migration runs (`config/initializers/` in Rails, `AppConfig.ready()` in Django, or multi-worker FastAPI lifespan hooks). Check startup code for `setInterval`, `node-cron`, `APScheduler`, `rufus-scheduler`, or background threads.
+Run consumers and scheduled tasks in the repo's worker process or platform scheduler. Web workers, consoles, and migrations can each start a copy when they share a startup hook. Check Rails `config/initializers/`, Django `AppConfig.ready()`, or multi-worker FastAPI lifespan hooks for `setInterval`, `node-cron`, `APScheduler`, `rufus-scheduler`, or background threads.
 
 ## Disposability
 
@@ -53,7 +59,7 @@ Use the same database, queue, and cache engines in development and tests as in p
 
 ## Logs
 
-Write service logs to `stdout` and CLI logs to `stderr` (keeping `stdout` for program output), without `FileHandler` or local `.log` files.
+Write service logs to `stdout` so the runtime can collect them. Write CLI logs to `stderr` so a caller can pipe the program's `stdout` into another command. Avoid `FileHandler` and local `.log` files.
 
 ## Admin processes
 

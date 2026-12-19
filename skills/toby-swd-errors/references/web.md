@@ -4,7 +4,7 @@ This file covers error boundary placement and async error routing in React, Soli
 
 ## Error boundaries
 
-Place error boundaries at three levels so a widget failure doesn't wipe out unsaved form state:
+An error boundary lets the app replace a failed part of the screen with a fallback. Put boundaries at these levels so a failed widget doesn't wipe out the rest of the route, including unsaved form state.
 
 - One root boundary as a last resort to reset the app.
 - One boundary per route so navigation survives a route crash (`<ErrorBoundary>` in React/Solid, `<svelte:boundary>` and `+error.svelte` in SvelteKit).
@@ -12,7 +12,7 @@ Place error boundaries at three levels so a widget failure doesn't wipe out unsa
 
 ## Async errors
 
-Route each async error class at the layer that can act on it:
+Handle an async failure where the code can respond. For example, the API client can retry a brief network failure without making each screen handle it.
 
 - The API client retries transient network failures on reads and idempotent writes.
 - One response interceptor handles `401` by clearing the session and redirecting to sign-in.

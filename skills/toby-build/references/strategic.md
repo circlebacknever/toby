@@ -8,7 +8,7 @@ Read the affected callers. Find the closest existing feature and trace it from i
 
 Check the parts you want to reuse against “Design check” in `toby-swd-architecture` and “Red flags” in `toby-swd-modules`. Avoid copying a module whose interface is nearly as complex as its implementation.
 
-If the repo lacks a similar feature, compare the two closest patterns available before creating a second file. Explain which one fits. If neither fits, explain why. See the seat billing example and the other examples of how to group work in `references/examples.md`.
+If the repo lacks a similar feature, compare the two closest patterns before creating a second file. Explain how a pattern would serve the new behavior, or why neither fits. See seat billing in [Build examples](examples.md) for a case without a matching module.
 
 ## Group approval
 
@@ -34,6 +34,8 @@ Include the following details where they affect the plan.
 
 ## Resuming half-built work
 
-Before touching code, recover the mode, the criteria, the plan, the steps you already checked off, and the last decision the user approved. When you can't find one of these, rebuild it from the code and the original request. List which ones you rebuilt and confirm them before continuing, because criteria that you rebuild from a diff repeat the diff's mistakes.
+Before touching code, find the work mode, criteria, plan, completed steps, and last decision the user approved. Rebuild missing records from the code and original request. If the current diff skipped a requirement, criteria based only on that diff would skip it too.
+
+List which records you rebuilt and confirm them before continuing.
 
 Half-built experiment code stays experiment code until the user says otherwise.

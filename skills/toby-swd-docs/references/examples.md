@@ -1,6 +1,6 @@
-# Worked Examples
+# Module doc examples
 
-This file shows how to structure a module's `AGENTS.md` and `README.md` and how to decide which folder gets one.
+These examples show what to put in a module's `AGENTS.md` and `README.md`, and which folder gets each file.
 
 ---
 
@@ -19,36 +19,38 @@ part of the system that moves funds.
 - `pytest services/payments` runs the module's tests.
 
 ## Constraints
-- Charges are idempotent per `idempotency_key` (one key per payment intent). A retry after a
-  timeout must reuse the same key, because the processor may have succeeded before the connection
-  dropped. Rotating the key on a timeout charges the card twice.
+- Use one `idempotency_key` per payment attempt. If the connection drops, the processor may
+  already have charged the card. Retry with the same key so the processor can return the
+  original result. A retry with a new key can charge the card again.
 - PCI rules forbid storing raw card numbers, so the edge service exchanges card numbers for tokens
   and passes only tokens to this module.
 
 ## Cross-module decisions
-- Settlement ordering. Billing and analytics use the ledger for settlement state because
-  processor webhooks can arrive out of order. The billing code that receives both a webhook
-  and a ledger entry links here to explain which state it must use.
+- Billing and analytics read settlement state from the ledger. Processor webhooks can arrive
+  out of order, so the last webhook the service receives might describe an earlier state.
 
 ## Extension rules
 - A new payment processor is a new `Gateway` implementation plus a config entry, leaving existing
   gateway code unchanged.
-- The ledger is append-only, so refunds and adjustments write compensating entries and never
-  mutate posted rows.
+- Refunds and adjustments add new ledger entries. Leave the original charge entry intact
+  so every settled change is available for review.
 ```
 
 ---
 
 ## 2. Service README.md
 
-This `README.md` covers the same payments module for developers who call it from other services.
+Developers in other services use this `README.md` to call the payments module.
 
-```markdown
+````markdown
 # Payments Service
 
 This service authorizes carts, captures charges, issues refunds, and maintains the payment ledger.
 
 ## How to use it
+
+Configure `Gateway` for the processor's test environment. Create an order and use a test card
+token from the payments edge.
 
 ```python
 from payments import Gateway, PaymentRequest
@@ -62,13 +64,16 @@ result = gateway.charge(PaymentRequest(
 ))
 ```
 
+If the processor approves the charge, the result identifies the settled charge for the order.
+Save the charge ID if you need to issue a refund later.
+
 ## Concepts
 
-- **Token**: the edge exchanges raw card data for a token before calling this service.
-- **Idempotency key**: retrying a timed-out call with the same `idempotency_key` returns the
-  original result without charging twice. Generate a new key only after the processor returns a
-  terminal decline and the customer submits a new payment attempt.
-- **Ledger**: the ledger records settled charges and refunds, and callers query the ledger for settlement state.
+- The payments edge exchanges raw card data for a token. Pass that token to `Gateway.charge`.
+- An idempotency key identifies a payment attempt. If the call times out, retry with the same
+  key to recover the result without charging twice. Generate a new key only after the processor
+  returns a terminal decline and the customer submits a new attempt.
+- The ledger records settled charges and refunds. Query it to check an order's settlement state.
 
 ## Public API
 
@@ -84,7 +89,7 @@ Full signatures and error types are in the docstrings in `gateway.py`.
   authorization raises `ChargeNotSettledError`.
 - Reusing an `idempotency_key` with a different `amount_cents` or `order_id` raises
   `IdempotencyConflictError`.
-```
+````
 
 ---
 

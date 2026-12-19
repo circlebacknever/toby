@@ -9,15 +9,19 @@ description: >-
 
 # Toby SWD Docs
 
-In this skill, `AGENTS.md` refers to a module documentation file inside the user's project, and never to the Toby operating guide.
+Put usage in the module's `README.md` and rules for editing the module in its `AGENTS.md`. In this skill, `AGENTS.md` means the file inside the user's project.
 
 ## Reader check
 
-Help a new reader use or change the module. Follow one input to its result or first write. Explain unfamiliar terms and surprising rules with a concrete example. Support each quality claim with an observable behavior or a measurement. Keep humor that helps explain the point.
+Follow one input to its result or first write. Say who acts and why. Support quality claims with a behavior or measurement.
+
+Explain unfamiliar terms or rules with an example. For a safe payment retry, say which key the caller reuses and what it gets back. Keep humor that helps explain the point.
 
 For a known next change, point to the file or function to edit. Explain what could break and which test would catch it. For each plan step, say what to edit and how to tell whether it worked.
 
-For a meaningful public operation or command, give a minimal runnable example with its required setup and expected result. Include a relevant failure and the caller's next action when correct use depends on it. Use the repo's actual names and commands. Run changed examples when the environment permits it, and state which ones you couldn't check. Don't claim an example runs when you only read it.
+For a public operation or command, show a minimal runnable example of the common case. Give the setup and expected result. When the caller must handle a failure, say how to recognize it and what to do next.
+
+Use the repo's names and commands. Run changed examples when you can, and report any you couldn't check.
 
 ## AGENTS.md
 
@@ -29,7 +33,7 @@ Create an `AGENTS.md` only when the user asks or the repo already keeps one at e
 
 ### Sections
 
-Use these headings in order, and omit any section that has no facts to state:
+Use these headings in order for the sections that apply.
 
 1. **What this is.** One or two sentences on what the module does, plus why it exists when the code or user states that reason.
 2. **Commands.** The narrowest build, test, and lint commands for this module (`pnpm test --filter notify`).
@@ -41,8 +45,8 @@ Use these headings in order, and omit any section that has no facts to state:
 
 - State only facts from the code, the docs, or the user's request, once, in the section where they belong.
 - Cite a file when it helps a reader find a rule or avoid a mistake. Skip file lists that repeat the directory tree.
-- Describe purpose, constraints, and boundaries, and point to interface comments and external specs without copying them.
-- Use literal verbs for files (`stores`, `calls`, `validates`), and update `AGENTS.md` whenever a job moves between modules, a module dependency changes, or a constraint changes.
+- Describe what the module does and what callers must do. Link to interface comments and external specs for details.
+- Update `AGENTS.md` when a job moves between modules or a dependency or constraint changes. Describe the code with verbs such as `stores`, `calls`, and `validates`.
 
 ## README.md
 

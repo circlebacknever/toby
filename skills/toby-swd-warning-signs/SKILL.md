@@ -9,7 +9,7 @@ description: >-
 
 # Toby SWD Warning Signs
 
-Ask each question below of the code in scope. Look for code that makes the next change harder or leads a reader to predict the wrong result. Before acting on a match, check when the code is fine, and quote your search when proof requires code outside the file.
+Use these questions to spot code that makes the next change harder or leads readers to expect the wrong result. Check the exception before proposing a change. When the evidence spans files, quote the search that found it.
 
 `toby-refactor` and its `references/catalog.md` give the steps for each fix. In user-facing replies and reviews, describe the concrete fix in plain words without naming the catalog labels below.
 
@@ -28,9 +28,9 @@ Ask each question below of the code in scope. Look for code that makes the next 
 
 ## Change
 
-- **Divergent Change:** does one module change for unrelated reasons (such as database queries and tax rules)? Split the phases or move the unrelated functions into separate modules unless both belong to the single decision the module hides.
-- **Shotgun Surgery:** does changing one rule require small edits across many files? Move the scattered functions and fields into one module unless a codegen tool updates them automatically.
-- **Repeated Switches:** does the same switch or `if` chain on a type or status appear in multiple places? Keep two exhaustive switches when they compute different domain values, or replace the repeated switch using `toby-swd-extensibility`.
+- **Divergent Change:** does a module change for unrelated reasons, such as a new tax rate and a new database column? Move each job into its own module when they can change independently. Keep the steps together when they implement the same rule.
+- **Shotgun Surgery:** does changing one rule require edits across several files? For example, move each copy of a refund deadline into one function. Leave generated copies alone when the generator updates them from one source.
+- **Repeated Switches:** do multiple switches check the same type or status? Keep two exhaustive switches when one selects a shipping fee and the other selects a label, since those rules can change independently. Use `toby-swd-extensibility` when the switches repeat the same rule.
 
 ## Data
 

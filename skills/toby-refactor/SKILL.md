@@ -16,11 +16,11 @@ Change the structure of code so the next change costs less, while keeping observ
 
 ## Defaults
 
-- Name the concrete change the refactor makes cheaper, such as a planned feature, a recurring bug area, or a tangle a reader misreads.
+- Name the work the refactor makes easier. Describe the next feature someone needs to add, the bug someone keeps fixing, or the behavior a reader keeps misreading.
 - Decide the target design before the first edit, then move the code all the way to it.
 - Keep each step small enough that a failing test points to that step. When a step fails, revert it and take a smaller step.
 - Keep refactoring and behavior changes separate. When the work needs a behavior change, state it and run that change under `toby-build` or `toby-bug-fix`.
-- For a requested replacement, verify every job on the new tool. For optional cleanup, show what gets easier. Count the tools needed or the places a rule change requires you to edit. Check whether a new reader can predict the result. Skip optional changes if neither improves.
+- For a requested replacement, verify every job on the new tool. For optional cleanup, count the tools or edits a future change would save, or show which result a new reader can now predict. Skip optional cleanup when it improves neither the work nor the reader's understanding.
 
 ## Tactical or strategic
 
@@ -39,7 +39,14 @@ For a tool switch, make the new tool handle every job the old tool did using its
 
 1. **Target.** State the target design in one or two sentences with the change it makes cheaper. Open `toby-swd-warning-signs` to check the touched code, and for strategic work open `toby-swd-strategy`.
 2. **Tests.** Run the covering tests and confirm they pass. When a behavior the refactor touches lacks a test, write a test that locks in what the code returns today (`toby-swd-testing`), or list each unchecked behavior if the user declines tests.
-3. **Sequence.** Open `references/catalog.md` and list the sequence of steps in plain words. For tactical work, list the sequence in chat. For strategic work, use `toby-swd-plan` when the user asks for a plan or accepts your offer to write one. Wait for approval of the plan before editing code. Check every caller against the revised contract. Update callers together when they can ship in one change and the contract permits it. Keep both interfaces during a staged migration. Run the tests for affected callers.
+3. **Sequence.** Open `references/catalog.md` and list the steps in plain words. For tactical work, list them in chat.
+
+   For strategic work, use `toby-swd-plan` when the user asks for a plan or accepts your offer. Wait for plan approval before editing code.
+
+   If an interface changes, check the new contract against every caller. Update callers together if they can ship in one change and the contract permits it. If they need to move in stages, keep the old interface available.
+
+   Run the tests for affected callers.
+
 4. **Apply.** Apply one refactoring step (or one caller batch in a parallel change) and run the tests before starting the next step. Commit after each passing step when the user asked for commits.
 5. **Finish.** Search the repo for every removed or replaced identifier, and list any remaining match with the reason it stays.
 
@@ -55,7 +62,9 @@ Open each skill at `../<skill>/SKILL.md` that the target design needs:
 
 ## Behavior drift
 
-Require a passing test for the behavior each step affects. Exceptions cover pure renames, dead code removal, and equivalent swaps where an edge case can't happen. For a swap, cite the reason, such as a schema that rejects null strings. Check these cases before a swap or extraction.
+Require a passing test for the behavior each step affects. You can omit the test for a pure rename, dead code removal, or an equivalent swap when the edge case can't happen.
+
+For a swap, cite the code or contract that rules it out, such as a schema that rejects null strings. Use the following checks before swapping or extracting code.
 
 - **Idiom swap:** null, undefined, and empty handling, iteration order, short-circuiting, laziness, and thrown exception types all match.
 - **Library substitution:** error type and message, ordering, stability, locale, timezone, precision, linear vs. quadratic growth, and sync vs. async execution all match.

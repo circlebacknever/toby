@@ -8,8 +8,8 @@ When the user or an external contract fixes the interface, preserve it. Compare 
 
 1. Write one candidate design as function signatures with interface comments and empty bodies.
 2. Run the comment test on each signature.
-3. When it fails, state what failed ("the comment had to describe the retry buffer") and write a second design that divides the work differently. A simple rename doesn't count.
-4. Stop when one design passes for a local interface, when two designs pass for a cross-module or public interface, or after three designs.
+3. If the candidate fails, say which part of the test it failed. For example, the comment had to explain the retry buffer because callers had to clear it themselves. Try giving that step to the module that manages the buffer.
+4. Stop after one passing design for a local interface. For a cross-module or public interface with a real choice, compare two passing designs that divide the work differently. Try at most three designs.
 
 When none of the three designs passes, show the user the best one and state which comment-test condition it fails.
 

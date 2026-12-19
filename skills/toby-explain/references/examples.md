@@ -12,7 +12,9 @@ A function is a rule that gives each input exactly one output. `f(x) = x²` send
 
 The user asks why `RateLimiter.allow(client_id)` replaced the four-method bucket interface.
 
-The old interface forced callers to fetch a bucket and refill it with the current time. Callers also had to check the token count and consume tokens in that exact order. Running those steps out of order broke the rate limiter. `allow(client_id)` runs all four steps inside the module, so callers ask one question and can't run the steps out of order.
+`allow(client_id)` tells the caller whether a client can make one more request. The module fetches the client's bucket, which tracks how many requests the client has left. It credits time that has passed, checks the available count, and subtracts one when it allows a request.
+
+The old interface made each caller do those four steps. A caller could check the count before crediting the elapsed time and deny a request that should pass.
 
 ## Verification step mid-task
 

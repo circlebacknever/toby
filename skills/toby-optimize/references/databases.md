@@ -4,11 +4,13 @@ This file covers N+1 queries, bulk writes, indexes, and connection pools. Open i
 
 ## N+1 queries
 
-In this example, the ORM fetches orders, then loads line items for each order and a product for each line item. For 50 orders with five line items each, that can mean 301 queries: one for orders, 50 for line items, and 250 for products. Each query can be fast on its own. Pick the cheapest fix that removes the extra queries:
+The orders page fetches its orders in one query. If the code then fetches line items separately for every order, 50 orders need 50 more queries. The name N+1 refers to one query for the list and one more for each item.
 
-1. Add eager-load hints to the query that loads the parent rows (`joinedload`, `selectinload`, `include`). With batched eager loading, this example can use three queries: one each for orders, line items, and products.
-2. When a view always needs the same fields, add a repository method that returns a flat row type with exactly those fields from one query. A caller can't trigger N+1 on a field that isn't a relation.
-3. Add a separate read table that the write path keeps updated with pre-joined rows only after a measurement shows the joined query is still too slow.
+If each of the 50 orders has five line items, fetching each line item's product separately can add another 250 queries. Even fast queries can make the page slow when it runs 301 of them. Pick the cheapest fix that removes the extra queries.
+
+1. Tell the database library to load the related rows up front (`joinedload`, `selectinload`, `include`). With batched eager loading, the page can fetch all orders in one query, all their line items in a second, and all the products in a third.
+2. When a view always needs the same fields, add a repository method that returns a flat row with exactly those fields from one query. The caller reads fields already in the result without fetching related rows.
+3. If measurements show the joined query is still too slow, store the fields together in a separate table for reads. Update that table when the source rows change.
 
 ## Bulk writes
 

@@ -9,7 +9,7 @@ description: >-
 
 # Toby SWD Observability
 
-Emit enough context for an engineer to identify the operation, affected request or record, outcome, and failure cause. Use the repo's logs, metrics, and traces for that task. Pure computations and local helpers don't need their own outcome logs.
+Use the repo's logs, metrics, and traces to show which operation ran, which request or record it affected, and what happened. Include the cause when it fails. Pure computations and local helpers don't need their own outcome logs.
 
 ## Use what the repo has
 
@@ -17,7 +17,9 @@ Use the repo's existing logger, metrics client, and tracer in their established 
 
 ## Log lines
 
-Keep the service’s event names, naming convention, and fields. If the service has no naming convention, choose a stable name such as `payment.failed`. Check what the formatter emits. Pass structured fields when it supports them (`references/python-logging.md`). If it prints only the message, follow the existing message format or use `key=value` pairs when there’s no convention.
+Keep the service’s event names, fields, and naming convention. If it lacks a convention, choose a stable name such as `payment.failed`.
+
+Pass structured fields when the formatter emits them (`references/python-logging.md`). If it prints only the message, use the existing message format or `key=value` pairs.
 
 ```python
 log.info("order.cancelled", order_id=order.id, user_id=user.id, refund_cents=refund, duration_ms=elapsed)
@@ -35,7 +37,9 @@ log.info("order.cancelled", order_id=order.id, user_id=user.id, refund_cents=ref
 
 ## The outcome log
 
-Log one summary event for each request or job that changes state or calls a service. Cover both success and failure. Include the operation, safe record ids, outcome, and `duration_ms`. Existing middleware can supply it only when its emitted fields identify the operation and relevant result. An access line with only method, URL, and status doesn't explain a failed business operation. Avoid a duplicate event when the existing event already supplies the required context.
+Log one summary event for each request or job that changes state or calls a service. Cover both success and failure. Include the operation, safe record IDs, outcome, and `duration_ms`.
+
+Reuse a middleware event if it already includes those fields and explains what happened. An access log can show that `POST /orders/123/cancel` returned `409`. The outcome log can show that the order had already shipped.
 
 ## Other events
 
@@ -46,9 +50,13 @@ Log one summary event for each request or job that changes state or calls a serv
 
 ## Diagnostic check
 
-Run a success and a controlled failure through the real entry point. Capture what the configured formatter or exporter writes. Check the operation, safe context, outcome and cause of failure. Check duration and retry details when they apply. Use the same test for the behavior and logs when possible. A call to the logger can succeed while the formatter drops every field.
+Run a success and a controlled failure through the real entry point. Capture the output from the configured formatter or exporter, because a logger call can succeed even when the formatter drops fields. Check the operation, safe context, outcome, and cause of failure. Check duration and retry details when they apply.
 
-For a queued retry, follow one request ID from the first timeout to the worker. Check the operation, provider, outcome, safe cause, duration, attempt number, and limit. Try both recovery and exhaustion. A worker must get the IDs from the message even in a fresh process.
+Use the same test for the behavior and logs when possible.
+
+Follow the request ID from the first timeout to a fresh worker process. Check that the worker gets IDs from the message, and logs the operation, provider, outcome, safe cause, duration, attempt number, and limit.
+
+Try a retry that succeeds and a job that reaches the limit.
 
 Search the output for test secrets and raw payloads. Include a failure whose message contains a fake credential. Record the command and what you saw. If you can't capture the output, say what you inspected and mark the diagnostics unverified.
 
@@ -58,11 +66,15 @@ Never log passwords, tokens, API keys, session cookies, card numbers, raw reques
 
 ## Metrics
 
-Match the metrics that sibling entry points record, ending metric names with their unit (`_seconds`, `_bytes`, `_total`). Record latencies as histograms so dashboards show p95 and p99, and record queue depth and oldest-message age for queues. Keep metric labels to small bounded sets (route templates and status classes, never `user_id` or `order_id`).
+Match the metrics that sibling entry points record. End names with their unit (`_seconds`, `_bytes`) or use `_total` for counters. Record latencies as histograms so dashboards can show p95 and p99.
+
+For queues, record how many messages are waiting and how long the oldest one has waited. Use labels with few possible values, such as route templates or status classes. A `user_id` or `order_id` label can create a new time series for every record.
 
 ## Alerts
 
-Name the alert that pages the on-call engineer when errors spike at each new public entry point. If one is missing, list its metric and threshold as a follow-up. Before renaming events or metrics, find the alerts and dashboards that use them (`*.rules.yml`, `monitors/`, Terraform). Test each event or metric that triggers a page.
+Name the alert that pages the on-call engineer when errors spike at each new public entry point. If one is missing, list its metric and threshold as a follow-up.
+
+Before renaming events or metrics, find the alerts and dashboards that use them (`*.rules.yml`, `monitors/`, Terraform). Test each event or metric that triggers a page.
 
 ## Traces
 

@@ -1,14 +1,16 @@
 # Criteria
 
-Write one criterion for each behavior the user can check. After an experiment, start with the behavior the user picked. For tactical work, put all three parts on one line in chat. For strategic work, give each part its own line.
+Write one criterion for each behavior the user can check. Describe what the user can do or see, where the requirement came from, and how to tell if the change fails. If the work follows an experiment, make the behavior the user picked the first criterion.
 
-1. Observable. Say where the user starts, what they do, and what they see. For an API or command, give the input and the expected result. Rewrite or cut anything you can check only by reading the diff.
-2. Source. Quote only words from the request or ticket. Cite existing behavior at `path:line`. Mark each assumption as `assumed`, even on a line with a quote. Follow the operating guide's Decisions section when a choice needs confirmation.
-3. Check. Give the command and the result that would mean the change failed. If you need approval, credentials, a service, or a device to run it, mark it `unverified` and say why. For strategic work, run each available check before you present the criteria and quote the output.
+For tactical work, put all three parts on one line in chat. For strategic work, give each part its own line.
+
+1. Under `Observable`, say where the user starts, what they do, and what they see. For an API or command, give the input and the expected result. Rewrite or cut anything you can check only by reading the diff.
+2. Under `Source`, quote only words from the request or ticket and cite existing behavior at `path:line`. Mark each assumption as `assumed`, even on a line with a quote. Follow the operating guide's Decisions section when a choice needs confirmation.
+3. Under `Check`, give the command and the result that would mean the change failed. For strategic work, run each available check before you present the criteria and quote the output. If you need approval, credentials, a service, or a device to run a check, mark it `unverified` and say why.
 
 ## Cover the request
 
-Use `references/examples.md` for worked examples.
+Use [Build examples](examples.md) for worked examples.
 
 - When the user says `wherever`, `every`, or `all`, find every matching use in the repo. Write one criterion for each. Do the same for every job a new tool must take over.
 - For words like `organized` or `native`, describe what the user could check in this repo. Mark your interpretation as an assumption.

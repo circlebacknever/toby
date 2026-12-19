@@ -4,7 +4,7 @@ Read "Don't build" before writing the plan or the first edit, and read "Red flag
 
 ## Don't build
 
-Build none of these unless a criterion requires it and quotes the user or the ticket as its Source. Never write a criterion yourself to allow one. When one ships anyway, state the entry and the criterion that allowed it.
+Leave out each item below unless a criterion requires it and quotes the user or the ticket as its Source. Don't add a criterion to justify an item on your own. If you ship an item on this list, identify it and cite the criterion that required it.
 
 - A setting or hook added for an imagined future use. A deployment setting can have one caller. A temporary release flag can stay off until a later slice ships.
 - An interface or adapter that only passes arguments along. Even with one provider, an adapter can handle setup, enforce a rule, or translate errors for callers.

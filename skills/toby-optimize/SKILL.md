@@ -14,18 +14,18 @@ description: >-
 
 # Toby Optimize
 
-Make working code faster or lighter, and keep only the changes a measurement supports.
+Measure what the code costs today, then change one thing at a time so you can tell which change helped.
 
 ## Steps
 
-1. Record a baseline with one command after warmup. Run multiple trials and report the quantity that matches the target.
+1. Choose one command that measures the user's target. After warmup, run it several times to get a baseline and see how much results vary before an edit.
 2. Look for a better algorithm, a better data structure, a missing index, or batching before code-level tuning or caching.
 3. Change one thing, then run the same command and the covering tests (or compare the exact output before and after when tests don't exist).
-4. Revert any change whose difference stays within run-to-run noise unless it also simplified the code.
+4. Revert if the measured difference is within the spread of the original runs, unless the edit also simplified the code.
 5. For a latency target, measure the requested percentile under the same load before and after the change. For a hard memory limit, record peak memory across each run. For a query target, count queries for the same input.
 6. Stop once the result meets the user's target or budget, or once the bottlenecks that the baseline showed are gone.
 
-For a cache, measure the same mix of reads and writes before and after. Calculate percentiles from all request times together. A hit rate alone can't predict tail latency.
+For a cache, measure the same mix of reads and writes before and after. Calculate percentiles across all requests together, including those that wait for a reload.
 
 Open `toby-swd-hardening` for pool/concurrency limits and `toby-swd-observability` for metrics when adding a cache, queue, worker pool, or parallel fan-out.
 
@@ -35,9 +35,9 @@ Report the command and both measurements. Mention gaps that could change the res
 
 ## Performance design
 
-- **Know what is expensive at design time.** When a fast option is as simple as a slow one, pick the fast one. In a hot loop, reuse memory, move work whose result doesn't change across iterations above the loop, and never block the loop on retries or I/O.
-- **Add complexity only on evidence.** Before you measure a slowdown, add performance complexity only when it is small and you hide it behind the module's interface. Treat a stated latency, memory, frame-time, or allocation budget as a required design input from the start.
-- **Redesign the critical path last.** After step 2, write the minimum code the common case needs, route special cases off the top with one check, and keep the special-case path simple.
+- Pick the faster option when it takes code as simple as the slower one. In a hot loop, reuse memory, compute any constant result once before the loop, and never block on retries or I/O.
+- Before measuring a slowdown, keep any tuning small and behind the module's interface. Design for any stated latency, memory, frame-time, or allocation budget from the start.
+- After checking the options in step 2, look at what the usual request needs. Run only that work and use one check at the start to send exceptions down a separate, simple path.
 
 ## Existing code
 
@@ -52,7 +52,7 @@ Look for existing caches, request batchers and batch jobs before adding one. Rep
 
 Read the reference that matches the stack:
 
-- `references/caching.md` covers pre-cache measurements, cache costs, tenant key scoping, stampede tiers, and TTL policy. Open it before adding a cache.
+- Open `references/caching.md` before adding a cache. It covers measurement, tenant keys, repeated reloads, and expiry.
 - `references/examples.md` shows design-time performance fixes.
 - `references/web.md` covers React, Solid, and Svelte memoization, virtualization, and render work.
 - `references/mobile.md` covers React Native lists, images, and bridge calls.

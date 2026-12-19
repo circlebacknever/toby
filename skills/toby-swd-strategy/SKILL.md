@@ -12,10 +12,10 @@ Choose a design that makes the requested change easy to understand and the next 
 
 ## Design pass
 
-1. State the change in one sentence. Identify the rule, what callers rely on, and what must stay true after a failure. Trace the relevant success and failure paths to the first write or external call, if there is one.
+1. State the requested change in one sentence. Follow one call from its input to its result. Say what the caller can rely on and identify any writes or external calls. Then trace a failure and check which effects remain.
 2. Open `toby-swd-modules` when responsibilities move or callers have to repeat a decision. Open `toby-swd-interfaces` when a caller's contract changes, including observable changes behind the same signature. Open `toby-swd-architecture` when a rule, write, dependency, or failure path changes.
 3. Start with the simplest correct design. If nearby code passes the same checks, cite it and say why it fits.
-4. Compare two designs when you split work between modules, change what callers can rely on, or find a flaw in the current design. Pick the strongest alternative that divides the work differently. Compare what each caller must do, which details it can ignore, which rules each module enforces, and what happens on failure. If you're replacing a tool or structure, both designs must replace it completely.
+4. Compare designs when work moves between modules, a contract changes, or you find a design flaw. Pick the strongest alternative that divides the work differently. Trace the same call in both. Show what callers do, which details stay inside each module, who enforces the rules, and what happens on failure. If you're replacing a tool or structure, both designs must replace it completely.
 
 ## Try the change
 
@@ -25,7 +25,7 @@ Open `toby-swd-extensibility` for new cases, ordered steps, or interchangeable i
 
 ## Existing code
 
-If the current design blocks the change or forces you to repeat a rule, follow "Before the first edit" in `toby-swd-campfire`. After a design change passes its tests, follow "After the tests pass".
+If the current design blocks the change or forces you to repeat a rule, follow "Before the first edit" in `toby-swd-campfire`. After a design change passes its tests, follow "After the tests pass" in the same skill.
 
 ## The shortcut
 

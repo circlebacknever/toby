@@ -17,9 +17,9 @@ Answer first. Explain what happens and why with a concrete example. Stop when th
 
 - Don't restate the question or open with `Let me explain` or a sentence about what the answer covers.
 - Put the actor before the verb: `The browser sends the request`.
-- For a question about behavior, follow one input to its result. Show where a write happens and what remains after a failure if it matters.
-- For a change, point to the rule to edit, what could break, and how to check it.
-- Check whether the user could explain what happens and why from your answer alone. Define a necessary term where it first appears, and replace vague quality claims with the behavior they describe.
+- Follow one ordinary input from entry point to result. If failure matters, show where it occurs and what remains after any write.
+- For a change, point to the rule to edit, what could break, and how to check.
+- Use names the user sees in the UI or code. Define necessary terms on first use. Tie design claims to what the code does so the user can explain the result and its cause.
 - Put `file:line` at the end of the sentence that claims something about this repo.
 - Quote the command output you saw when you state what code does when it runs.
 - Don't claim a search proves the code is safe.

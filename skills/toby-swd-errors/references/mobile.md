@@ -4,7 +4,7 @@ This file covers network retries, offline state, and native-module error wrapper
 
 ## Network errors
 
-Retry transient failures inside the API client so screens don't handle brief drops:
+Retry transient failures inside the API client so screens don't handle brief drops. For example, classify a network error, a timeout, or a retryable server error as transient.
 
 ```ts
 // api/transientErrors.ts
@@ -15,11 +15,13 @@ function isTransient(e: unknown): boolean {
 }
 ```
 
-Retry only reads and writes that send an `idempotency key`. Show a sustained outage in one app-level offline banner from `useOnlineState()`. When retries run out while online, return a typed error from the data hook.
+Retry only reads and writes that send an idempotency key. The key identifies a repeated write so the server can apply it once.
+
+Show a sustained outage in one app-level offline banner from `useOnlineState()`. If a request still fails after all retries while the app is online, return a typed error from the data hook.
 
 ## Native module errors
 
-Wrap native modules that throw platform-specific error codes in one module that returns a tagged union:
+Wrap native modules that throw platform-specific error codes in one module. Return a typed result whose `status` tells the caller which other fields it can read.
 
 ```ts
 type PaymentResult =
@@ -29,4 +31,6 @@ type PaymentResult =
   | { status: 'failed'; reason: 'card_declined' | 'auth_required' | 'other' };
 ```
 
-Map iOS and Android error codes to `reason` inside the wrapper, and reuse one `idempotency key` across retries of a payment attempt. When retries end in `unknown`, query the server before allowing another charge.
+Map iOS and Android error codes to a shared `reason` inside the wrapper. Reuse one idempotency key across retries of a payment attempt.
+
+If the final status is `unknown`, query the server before allowing another charge. The payment may have succeeded even though the app never received confirmation.

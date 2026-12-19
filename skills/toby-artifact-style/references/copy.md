@@ -32,10 +32,10 @@ Use impersonal wording except when a judgment depends on taste. Skip exclamation
 
 ## Example
 
-Suppose the dashboard samples latency once per second. The alert rule requires the 95th percentile to stay above 200 ms for 60 seconds.
+Suppose the dashboard checks response times every second. It shows an alert when the 95th percentile stays above 200 ms for 60 seconds.
 
-Replace “Our powerful dashboard delivers fast insights at scale” with a title and caption that explain the alert.
+“Fast insights at scale” leaves the reader guessing what triggers the alert. State the condition in the title. Use the caption to explain the measurement.
 
-> The dashboard alerts after 60 seconds above 200 ms.
+> The dashboard alerts when the 95th percentile exceeds 200 ms for a full minute.
 >
-> It checks the 95th percentile of request latency every second.
+> Every second, the dashboard checks how long it took to complete 95% of requests.

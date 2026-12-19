@@ -12,7 +12,9 @@ Read the name, types, and comment before the body. Can a caller tell what to pas
 
 ## Follow the code
 
-Trace a valid input through the function. If it can reject an input, trace that case too. If it writes data or calls a service, predict what remains after a failure or cancellation. Check the prediction against a test or trace.
+Trace a valid input through the function. If the function can reject an input, trace that case too.
+
+If it writes data or calls a service, follow a failure or cancellation and check which effects remain. For example, if saving an order succeeds and sending its receipt fails, check whether a retry creates another order. Verify the result with a test or trace.
 
 If a name suggests a read but the function writes, rename it. If a condition hides a write, give the write its own line. Use early returns to flatten nested checks. Preserve the order of checks, writes, and cleanup.
 
@@ -41,6 +43,6 @@ Check the touched code against each item before finishing:
 - A field or parameter omits its units, bounds, or what null means when the type doesn't show them.
 - Non-trivial exported code lacks an interface or field comment.
 - Two paths handle the same case differently without an explanation.
-- A comment promises a quality without stating the behavior, invariant, or reason that makes the promise useful.
+- A comment promises a quality without explaining what it means for the caller. For example, explain what a repeated call returns and which writes it skips if you call a function idempotent.
 
 Open `references/comments.md` when adding or editing a comment, docstring, or non-obvious control flow. Open `references/examples.md` when typing a hook return or documenting units, bounds, null meaning, or callbacks.

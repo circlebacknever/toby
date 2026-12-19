@@ -4,7 +4,7 @@ This file shows how to pass structured fields to Python's standard `logging` mod
 
 ## Default formatter
 
-The default `logging` formatter prints only the message string and drops `extra` fields. Keep the service’s existing message format. If it has no convention, use `key=value` pairs.
+The default `logging` formatter prints only the message string and drops `extra` fields. Keep the service’s existing message format. If it doesn't have a convention, use `key=value` pairs.
 
 ```python
 log.info("order.cancelled order_id=%s user_id=%s refund_cents=%s", order.id, user.id, refund)

@@ -1,12 +1,14 @@
 # Shutdown
 
-This file gives the `SIGTERM` shutdown sequence and health-check rules for services behind a load balancer or orchestrator.
+On `SIGTERM`, take the service out of rotation before closing connections. Leave time for requests and queue messages to finish before the platform kills the process.
 
-On `SIGTERM`, complete these steps within a drain timeout set shorter than the platform's `SIGKILL` grace period (such as 25 seconds inside a 30-second limit):
+Set a deadline for finishing in-flight work that leaves time before the platform sends `SIGKILL`, such as 25 seconds inside a 30-second limit.
 
-1. Mark the readiness check failing so the load balancer stops routing new requests.
-2. Keep accepting requests during the load balancer's health-check propagation window, then stop accepting new connections.
+1. Mark the readiness check failing so the load balancer starts removing the instance from rotation.
+2. Keep accepting requests while the health-check update reaches the load balancer. Then stop accepting new connections.
 3. Finish in-flight requests, flush logs and telemetry, and close database and client pools.
 4. In a queue consumer, stop polling and release any unfinished messages back to the broker before exiting.
 
-Liveness checks verify only that the process loop is responsive, while readiness checks verify that startup finished and shutdown hasn't started. Never fail readiness or liveness when a shared database or downstream service is slow, because failing every instance's health check takes the whole service offline.
+Use liveness to report whether the process loop responds. Use readiness to report whether startup finished and shutdown hasn't started.
+
+If a shared database or downstream service slows down, keep both checks independent of that dependency. If every instance fails its check together, the load balancer can take the whole service offline.

@@ -4,7 +4,7 @@ This file covers HTTP and gRPC retry rules, deadlines, timeouts, and circuit bre
 
 ## HTTP retries
 
-When the client owns retries, use one wrapper with jittered exponential backoff. Retry only requests that are safe to repeat.
+When the client owns retries, use one wrapper. Retry only requests that are safe to repeat. Increase the delay exponentially and add randomness so clients don't retry together.
 
 | Status | Handling |
 |---|---|
@@ -14,7 +14,7 @@ When the client owns retries, use one wrapper with jittered exponential backoff.
 | 5xx except 501, or network timeout | Retry with jittered backoff only when the request is safe to repeat. |
 | 501 | Surface immediately without retrying. |
 
-Cap total attempts across service hops with a propagated deadline or a retry budget so retries at multiple layers don't multiply load during an outage. Mark terminal errors on the thrown error object so callers above the wrapper don't retry them a second time.
+Pass the remaining retry budget or the caller's deadline to each service you call. A budget limits total attempts, and a deadline bounds how long the chain can keep trying. Mark a final failure on the thrown error so that a caller above the wrapper doesn't start a second round of retries.
 
 ## gRPC retries
 
@@ -30,8 +30,10 @@ Wrap RPC calls in one helper that checks the status code and respects the deadli
 
 ## Timeouts
 
-Set each outbound timeout to the dependency's healthy p99.9 latency plus margin, or match the repo's existing outbound clients (defaulting to a few seconds). Without a timeout, a slow dependency ties up worker threads and cascades upstream. When a dependency is non-critical (such as a recommendations panel), degrade gracefully when its timeout expires.
+Set an outbound timeout so a slow dependency can't tie up workers indefinitely and make their callers wait too. Use the dependency's healthy p99.9 latency plus margin, or match the repo's existing outbound clients, with a default of a few seconds.
+
+If a nonessential dependency times out, let the rest of the feature work. For example, show the page without its recommendations panel.
 
 ## Circuit breakers
 
-Add a circuit breaker only after measurements or an incident show requests queuing behind a slow, high-traffic downstream service. Omit circuit breakers on low-traffic calls or services that already fail fast.
+Use a circuit breaker only after measurements or an incident show requests queuing behind a slow, high-traffic service. The breaker fails new calls quickly for a period after repeated failures. Omit it for low-traffic calls or services that already fail fast.

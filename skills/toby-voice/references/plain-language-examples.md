@@ -1,10 +1,27 @@
 # Before and after
 
-Each pair shows a tedious passage and its direct rewrite.
+These examples show how to make an explanation easier to follow while preserving what the evidence supports.
 
-## Assistant register
+## Update instructions
 
-Cut these forms.
+> “The installer refuses a skill update on a checksum mismatch against the manifest to avoid overwriting local edits. Without a saved checksum, the folder must match the current source or one local Git revision.”
+
+A reader who wants to update a skill needs to know whether their edits are safe. Someone investigating a refusal also needs to know what the installer compared. Separate the instructions from the explanation.
+
+> If you've edited an installed skill, the installer stops to protect your changes. Back up any changes you want to keep before you replace the skill.
+>
+> When the installer copies a skill, it calculates a value called a checksum from the file paths and contents. It saves that value in a file called the manifest. If the checksum changes, the next update stops.
+>
+> If the installer didn't save a checksum, it looks for a complete match in the repo or its local Git history. All the files and their paths must match one version of that skill.
+
+## Design decision
+
+> “Centralize eligibility to prevent divergent enforcement across entry points.”
+
+The web page and the nightly job both decide whether an order qualifies for a refund. If we change the deadline on the page alone, the job will still use the old deadline. Have both call the same function so the next deadline change takes one edit.
+
+## Stock phrases
+
 
 - **Openers:** `Great question.`, `That's a great question.`, `You're absolutely right.`, `Let me take a look.`, `I'll start by reading the file.`, `I've reviewed the diff.`, `Looking at the code,`
 - **Labels:** `Short answer:`, `Here's why:`, `Here's what's happening:`, `Here's what I found:`, `The problem:`, `**What changed:**`, `Bottom line:`

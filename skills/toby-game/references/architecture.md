@@ -6,7 +6,7 @@ Keep assets inline. If the game imports Three.js from a CDN, tell the creator it
 
 ## 3D import map
 
-For 3D games, pin a single Three.js ES module URL in an `importmap` so the page never loads two copies:
+If you load Three.js over the network, use an import map to make every import use the same version.
 
 ```html
 <script type="importmap">
@@ -14,13 +14,25 @@ For 3D games, pin a single Three.js ES module URL in an `importmap` so the page 
 </script>
 ```
 
-## Core rules
+## Repeatable tests
 
-- **Single state object:** keep all mutable game state in one module-scoped `G` object with a `reset()` function. Keep state off `window.*` so Node tests can import the logic headlessly.
-- **Deterministic tick and seeded RNG:** advance physics and outcomes in a pure tick function driven by a seeded PRNG (never `Math.random()`) and a clamped frame delta (`dt`).
-- **Stable integration:** sub-step fast forces, soften singularities, and clamp velocities so values stay finite and players or bots can't exploit physics blow-ups.
-- **Named phases and clean transitions:** drive camera and UI state from a phase string (`deploy`, `work`, `flee`), compute pointer rays from the active camera rig, and dispose Three.js geometries, materials, and textures on teardown.
-- **Flat typed arrays only at scale:** use typed arrays and instanced draw calls when simulating thousands of particles, and plain objects for a handful of characters.
+Keep the game state in one object, `G`, inside the module. Give it a `reset()` function. Avoid storing state on `window` so tests can run in Node without a browser.
+
+Make each simulation step a pure function. Given the same state, inputs and elapsed time, it should produce the same result.
+
+Use a random number generator with a seed you can reuse in tests. A seed is the starting value that lets you replay the same sequence. Avoid `Math.random()` because you can't set its seed.
+
+## Motion
+
+Limit the elapsed time (`dt`) that a single step can cover. Otherwise a pause between frames can make an object jump past an obstacle. For fast motion, split the step into smaller intervals.
+
+Limit velocity and keep forces finite. For example, when two objects attract each other, prevent the calculation from dividing by zero as they meet.
+
+## Rendering
+
+Use a phase such as `deploy`, `work` or `flee` to select the camera and controls together. For 3D picking, cast a ray from the active camera through the pointer position. Release Three.js geometries, materials and textures when the scene closes.
+
+Use plain objects for a few characters. For thousands of particles, store values in typed arrays and draw many instances in one call.
 
 ## Simulation details
 

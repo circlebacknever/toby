@@ -14,7 +14,7 @@ Honor approval the user already gave for a specific action. Get approval before 
 
 ## Command classes
 
-Check which actions a command performs before you run it.
+Check what a command does before you run it. A test command can start a database or apply migrations. Follow the approval rule for every action it performs.
 
 | Action | What it covers | What to do |
 |---|---|---|
@@ -38,7 +38,9 @@ A command in project docs still needs the user's approval if the table requires 
 
 ## Ports and processes
 
-When a process occupies a port, inspect and report the process ID, command, and start time (`lsof -nP -i :PORT`). Then ask whether to reuse the port, pick another port, or stop the process, and recommend one. Stop only a process you started, using the PID you recorded.
+Identify a process occupying a port with `lsof -nP -i :PORT`. Report its PID, command, and start time.
+
+Ask whether to reuse the service, pick another port, or stop it, and recommend one. Stop only a process you started, using the recorded PID.
 
 ## Red flags
 

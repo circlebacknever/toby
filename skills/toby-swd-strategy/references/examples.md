@@ -1,34 +1,30 @@
-# Worked Examples: The Shortcut and the Sound Design
+# Design examples
 
-Each example shows the quick shortcut, why it causes problems later, and the design you would build with the change in mind.
-
----
-
-## 1. New module design pass
-
-Task: add retry logic to the HTTP client's GET calls in `billing/sync.py` and `orders/sync.py`. Both calls fail on transient 503s today.
-
-**Shortcut:** wrap each call site in a `for` loop with a `sleep`. You copy the loop into both files with a slightly different backoff, so the repo now has two retry policies that drift apart over time.
-
-**Sound design, with two approaches sketched first:**
-
-- *A: retry decorator on each call site.* Callers add `@retry(...)`. The decorator hides the loop, but every call site still chooses its own retry policy and can pick the wrong one.
-- *B: a retrying transport you pass to the client constructor.* Callers call the client normally, and you configure retries once on the client.
-
-B has the simpler caller-side interface. Pick B even though wrapping the transport takes more work than a loop. You write the transport once, and every call site gets retries automatically.
+These examples show how to compare designs and explain a shortcut the user has approved.
 
 ---
 
-## 2. Deadline shortcut
+## Shared retry policy
 
-`PaymentProcessor` hardcodes one gateway, and a deadline tomorrow requires supporting a second gateway for one customer.
+`billing/sync.py` and `orders/sync.py` both fetch data with GET. When the server returns a temporary 503, the client should retry according to the same policy in both modules.
 
-With two gateways in mind, the sound design is a `Gateway` interface with two implementations selected by config. When the deadline is hard and external and the user accepts the cleanup cost, take the shortcut and label it in the code:
+- With `@retry(...)`, each call site chooses the retry limit and the delay. A change to the policy needs an edit in both files.
+- With a retrying transport passed to the HTTP client, startup configures the policy once. Billing and orders keep their normal GET calls and receive the response or the final error when attempts run out.
+
+Use the retrying transport. Both modules need the same policy, and the caller only has to handle the final result. Test that it retries the intended GET failures, stops when attempts run out, and leaves other requests unchanged.
+
+---
+
+## Deadline shortcut
+
+`PaymentProcessor` sends every payment to the same gateway. One customer needs a second gateway by an external deadline.
+
+With a `Gateway` interface, startup would choose an implementation from config and the processor would call it the same way for each customer. If the user accepts the cost of deferring that change to meet a hard external deadline, a customer check can route the one exception. Explain what the check does and when to replace it.
 
 ```python
 def process(self, payment):
-    # SHORTCUT: hardcodes ACME to Stripe for the 4/12 deadline.
-    # Replace with a Gateway interface selected by config before adding a third gateway (JIRA-1234).
+    # Acme payments use Stripe to meet the 4/12 deadline (JIRA-1234).
+    # Select a Gateway from config before adding a third provider.
     if payment.customer_id == ACME:
         return self._charge_via_stripe(payment)
     return self._charge_via_legacy(payment)

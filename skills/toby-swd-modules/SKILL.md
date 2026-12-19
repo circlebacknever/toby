@@ -15,7 +15,7 @@ Put the code for a rule or format in one module so callers can use it without re
 
 Follow "Default structure" in `toby-swd-architecture`. Look for similar code in the repo. Define a type beside the code that checks its values. Keep types for external messages beside the code that translates them. Keep business rules out of routes and jobs.
 
-A second import alone doesn't justify a shared package. If the current split makes the change harder, follow `toby-swd-campfire`.
+A second import alone doesn't justify a shared package. For example, two screens can call one currency formatter from its current module. If the current split makes the change harder, follow `toby-swd-campfire`.
 
 Before writing a parser or stream handler, try the existing library. Test valid, malformed, and incomplete input. Try cancellation where it applies. If the library falls short, handle the missing case behind the same interface and add a regression test.
 
@@ -29,11 +29,11 @@ Keep the details of a file format, protocol, or pricing rule together. For examp
 
 ### 2. Find repeated rules
 
-If a format, storage layout, or policy changed, which modules would you edit? Put repeated details in one module. Two modules can use the same function signature without both needing to know how a file is stored.
+If a format, storage layout, or policy changed, which modules would you edit? Put repeated details in one module. For example, a preview and an export can both call `read_report(path)` while the reader handles the file's stored format.
 
 ### 3. Simplify the call
 
-Handle the tricky parts once in the module if that simplifies each call. Prefer one call across a process or network to many small calls. The same applies when each call needs to encode and decode data. Calculate a tuning value internally if callers can't pick a better one.
+Handle steps inside the module when every caller would do them the same way. A report reader can fetch a page in one request and decode one response. Calculate tuning values inside the module when callers can't pick better ones. For example, the client can use measured response times to choose a retry delay.
 
 ### 4. Check each layer
 
@@ -73,4 +73,4 @@ Open the platform file matching the repo's stack, and a topic file only when rel
 - `references/mobile.md` covers React Native auth state and screen data access.
 - `references/backend-apis.md` covers base controllers and middleware chains.
 - `references/databases.md` covers ORM boundaries, row/domain/DTO splits, and read models.
-- `references/caching.md` covers cache placement and eviction ownership.
+- `references/caching.md` explains where to put a cache and which code clears it after a write.

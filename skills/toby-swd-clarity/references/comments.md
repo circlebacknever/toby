@@ -13,10 +13,10 @@ Every other comment must add information the code and types can't express:
 
 ## Explain the reason
 
-A cache update can look redundant if a reader misses the order of events.
+A product price changes inside a database transaction. If the code clears the cache before commit, a reader can fetch the old price from the database and cache it again. Tell the next editor why eviction waits.
 
 ```python
-# A reader can refill the cache with the old price until the transaction commits.
+# Wait for commit so eviction can't send a reader back to the old price.
 transaction.on_commit(lambda: prices.invalidate(product_id))
 ```
 

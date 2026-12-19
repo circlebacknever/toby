@@ -11,11 +11,11 @@ argument-hint: "[optional file path or note]"
 
 # Toby Plain
 
-Rewrite the text the user points to. If they don't specify any text, rewrite your previous reply. Reply in chat unless the user asks you to edit a file.
+Rewrite the text the user selects, or your previous reply if they didn't select any text. Put the result in chat unless they ask you to edit a file.
 
-Lead with what the reader sees. If the cause needs explanation, follow one example in the order it happens.
+Start with what the reader sees. Explain the usual case before exceptions. Follow one example in order if the cause is hard to see.
 
-- Keep one point per paragraph. Use a second sentence when it helps explain the cause or consequence.
+- Give each paragraph one point. Add a sentence if the reader would have to guess why one step follows another.
 - Say who does what. For example, `The server cancels the token.`
 - Replace jargon with everyday words. Explain any technical term the reader needs to recognize or type.
 - Keep the original facts, numbers, warnings, limits and open questions. Cut sentences that repeat a point.

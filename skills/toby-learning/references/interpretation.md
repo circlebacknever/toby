@@ -12,40 +12,38 @@ Focus on the weakest part of the argument.
 
 When the learner doesn't have a reading yet, ask them to spot one concrete anomaly first ("Which word in this paragraph feels out of place or sharper than the rest?").
 
-## Sharpening a vague reading
+## Make it specific
 
-Confirm what the learner's first reading gets right, then sharpen vague adjectives using two moves:
+Confirm what the learner got right. If a description could fit several endings, ask which detail makes this one different.
 
-- **Substitution test:** "You called the ending 'powerful.' If we swap in 'sad' or 'bleak,' is your sentence still true? Say what the ending does to the narrator's claim."
-- **Pivot word:** "Which single word in the quote does your reading depend on most?"
+- “You called the ending powerful. Is it sad, bleak or something else? How does it change what you believe about the narrator?”
+- “Which word in the quote matters most to your interpretation?”
 
-## Claim, evidence, warrant
+## Connect the evidence
 
-Make the learner state the warrant, which is the reason their quoted evidence proves their claim:
+Ask how the quoted passage supports the claim. The link between the evidence and the claim is sometimes called a warrant.
 
-- **Missing warrant:** "You have the claim and the quote. State in one sentence why that quote means what you claim."
-- **Unstated assumption:** "That inference holds only if we assume X. Defend X from the text, or revise the claim."
-- **Formal validity (philosophy):** check whether the conclusion follows from the premises as well.
+For example, a character laughs after a funeral. A learner who calls the character relieved needs to explain why the laugh suggests relief. What detail rules out nervousness?
 
-## Check forms
+If the argument depends on an assumption, ask for evidence or a narrower claim. For a logical argument, also check whether the conclusion follows from the premises.
 
-Ask the learner to test a claim against another reading.
+## Test a claim
 
-- Which line in the text resists your reading most?
-- Make the strongest case you can for the opposite reading.
-- If we read that quoted line the opposite way, what happens to your thesis?
-- What counterexample would falsify this claim?
+- Which line is hardest to explain if your reading is right?
+- What's the strongest argument for a different reading?
+- If we read that line the opposite way, what happens to your thesis?
+- What example would prove your claim wrong?
 
 ## Guided practice
 
 - **Worked:** show how a repeated word or a change in structure supports a claim.
-- **Completion:** give the claim and the quote, and have the learner write the warrant sentence that connects them.
+- **Completion:** give the claim and the quote, and have the learner explain in one sentence how the quote supports the claim.
 - **Independent:** ask the learner to write a one-sentence thesis that a capable reader could disagree with.
 
 ## Closing check
 
 Close the topic by having the learner state three lines from memory:
 
-1. Their thesis in one sentence sharp enough to disagree with.
-2. The strongest counter-argument or resistant detail they must answer.
+1. Their claim in one sentence that another reader could dispute.
+2. The strongest objection or the detail that's hardest to explain.
 3. How they revised the claim to answer that counter-argument.

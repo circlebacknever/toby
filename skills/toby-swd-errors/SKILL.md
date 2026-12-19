@@ -12,26 +12,32 @@ Handle each failure where the code can act on it. Give callers a separate error 
 
 ## Error design
 
-Check how much code a new exception, result, or status adds between the failure and the caller. First decide whether the condition is normal. A failure can pass through retry, error translation, and safe stopping. Apply each step that fits.
+Decide what action the caller needs to take. Check how much handling code each new error adds at the call sites.
 
 1. Treat the condition as normal if that won't hide a bug. For example, `remove_session` succeeds if the session is already gone.
-2. Handle temporary failures such as timeouts, deadlocks, and rate limits close to the cause when callers don't need to act. Retry only operations that are safe to repeat. Increase the delay with some randomness and respect the caller's deadline. Always pass cancellation through (`CancelledError`, `context.Canceled`, `AbortError`).
-3. Translate internal errors into the cases callers handle differently. Preserve the cause (`raise ... from err`, `%w`, `{ cause: err }`) so the handler that ends the affected work can log it once under `toby-swd-observability`. Return only safe categories to clients. Omit stack traces, internal IDs, and SQL.
-4. If resources run out, I/O fails permanently, or a required rule breaks, log the cause. Stop the affected request, job, or process in one place (`references/safe-stop.md`).
+2. Retry a temporary failure where it occurs, if repeating the operation is safe and the caller doesn't need to act. Increase the delay on each attempt and add randomness so callers don't retry together. Stay within the caller's deadline and pass cancellation through unchanged (`CancelledError`, `context.Canceled`, `AbortError`).
+3. If the failure reaches the caller, translate it into the cases the caller can act on. Preserve the original cause (`raise ... from err`, `%w`, `{ cause: err }`) so the final handler can log it once under `toby-swd-observability`. Return safe categories to clients and omit stack traces, internal IDs, and SQL.
+4. If resources run out, I/O fails permanently, or the code detects a state it can't operate on safely, log the cause and stop the affected work in one place. Use `references/safe-stop.md` to decide whether to stop the request, job, or process.
 
-If stopping would cause more harm, disable only the nonessential feature. For batches, specify whether failure rolls back every item or returns individual results. Never report failed identity, permission, or validation checks as success. Make each error easy to trigger in tests.
+If the rest of the operation can continue safely and stopping would cause more harm, disable the nonessential feature.
+
+For a batch, decide whether a failure rolls back every item or whether the caller gets a result for each item. Never report failed identity, permission, or validation checks as success. Make each error easy to trigger in tests.
 
 ## Queued retries
 
-Give one layer control of retries. Count SDK and queue attempts toward the same limit, including the first call. Stop at the limit or deadline.
+Choose one layer to control retries so an SDK retry and a job retry don't each start a new set of attempts. Count every attempt against the same limit, including the first call. Stop when you reach that limit or the deadline.
 
-A timeout can mean only the reply was lost. Reuse the same key if the provider guarantees one effect per key. Otherwise verify the outcome before repeating a write. Stop if it's unknown.
+A provider may complete a write even if its reply times out. For example, a payment can succeed without the worker receiving the receipt.
 
-Pass the request ID, safe cause such as `provider_timeout`, and next attempt number in the job. Omit raw errors and secrets.
+Retry with the same idempotency key if the provider guarantees one effect per key. Otherwise, check whether the write happened before you repeat it. Stop if you can't determine the outcome.
+
+Put the request ID, next attempt number, and a safe cause such as `provider_timeout` in the job. A worker in another process can then log which attempt belongs to the original request. Omit raw errors and secrets.
 
 ## Existing code
 
-Check nearby handlers before changing errors, validation, or retries. Report duplicates at `file:line`. Preserve behavior, event names, and metrics unless the repair requires a change. Check consumers first. Add any missing context and inspect the emitted output.
+Check nearby handlers before changing errors, validation, or retries. Report duplicates at `file:line`.
+
+Preserve behavior, event names, and metrics unless the repair requires a change. Check consumers first. Add any missing context and inspect the emitted output.
 
 ## Red flags
 

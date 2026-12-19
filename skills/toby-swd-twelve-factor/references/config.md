@@ -1,6 +1,6 @@
 # Config
 
-Decide where a value comes from by asking who needs to change it.
+Choose where a value comes from based on who needs to change it and why.
 
 | Who changes it? | Where to put it |
 | --- | --- |
@@ -12,9 +12,9 @@ Decide where a value comes from by asking who needs to change it.
 
 ## Start the service
 
-1. Read `process.env`, `os.environ`, or `import.meta.env` in one config module. Parse values once into immutable, typed settings. Reject missing or invalid settings before accepting work. Only require credentials for the selected provider.
-2. Select the provider once. Build shared clients, loggers, and pools at startup. If a pool opens sockets before a fork, create it in `post_fork`. Use a separate client per request if its credentials or lifetime require one. Follow `toby-swd-architecture` when passing clients to callers.
-3. Report invalid field names without the values. List exactly which settings are safe to show. Pass credentials straight to the client. Freezing a settings object doesn't remove secrets from JSON.
+1. Read `process.env`, `os.environ`, or `import.meta.env` in one config module. Parse values once into typed settings that callers can't change. Reject missing or invalid settings before accepting work. Require credentials only for the selected provider.
+2. Select the provider once and build shared clients, loggers, and pools at startup. If a pool opens sockets, build it after the worker forks (`post_fork`) so workers don't inherit open connections. Use a separate client per request if its credentials or lifetime require one. Follow `toby-swd-architecture` when passing clients to callers.
+3. Report invalid field names without their values. List exactly which settings are safe to show and serialize only those fields. Freezing a settings object prevents edits, and its secrets can still appear in JSON. Pass credentials straight to the client.
 
 ## Example
 
@@ -50,7 +50,9 @@ At startup, pass `process.env` and a map such as `new Map([["north", connectNort
 
 ## Check the settings
 
-Run the same request with each provider and a different timeout. Inspect the outgoing request and the receipt the caller gets back. Try a missing key, an unknown provider, and an invalid timeout. Check that startup fails before it builds a client. Search the serialized settings, logs, and errors for both test secrets.
+Start the app with each provider and a different timeout, then run the same request. Inspect the provider call, timeout, and receipt returned to the caller.
+
+Try a missing key, an unknown provider, and an invalid timeout. Check that each stops startup before the app builds a client. Search the serialized settings, logs, and errors for both test secrets.
 
 ## Client bundles
 

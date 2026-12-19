@@ -24,17 +24,17 @@ Use the choices the creator has already made. Suggest defaults for the rest when
 
 ## Build and test
 
-Start with placeholder art. Make the simulation advance and show how its state changes. Check that the surprising behavior appears. If the player has controls, verify that each one affects the simulation.
+Use placeholder art to show how the simulation changes over time. Check that the surprising behavior appears. If the player has controls, verify that each one affects the simulation.
 
 Use the relevant references as you build each part. Run the checks in `references/calibration-and-testing.md` for the kind of game you made. After each pass, report what changed and what still needs adjustment.
 
 ## References
 
-Read each reference before building or tuning that part of the game:
+Open the guide for the part you're building or testing.
 
-- `references/gameplay.md` covers player agency, screen-space hit testing, real kinematics, one-line instructions, and structural difficulty.
-- `references/comedy-and-narrative.md` covers satire, storylines, news updates and endings.
-- `references/architecture.md` covers the single-file HTML structure, pure tick resolution, seeded RNG, clamped frame deltas, and finite-value invariants.
-- `references/cross-device.md` covers thumb-friendly mobile layouts, fold-away reference sheets, and frame-rate budgets.
-- `references/visual-identity.md` covers the paper/ink/red palette, low-poly 3D and 2D/DOM styling, and constant subtle motion.
-- `references/calibration-and-testing.md` covers `scripts/check-single-html.mjs`, invariant checks, and win rates for games with a win condition.
+- Use `references/gameplay.md` to connect player choices to outcomes, check collisions against what players see and adjust difficulty.
+- Use `references/comedy-and-narrative.md` for satire, storylines, news updates and endings.
+- Use `references/architecture.md` to organize the HTML file and make the simulation repeatable, even when the time between frames varies.
+- Use `references/cross-device.md` to fit controls on a phone and keep the animation smooth.
+- Use `references/visual-identity.md` for colors, motion and the look of 2D and 3D scenes.
+- Use `references/calibration-and-testing.md` to run `scripts/check-single-html.mjs`, check the simulation over long runs and measure win rates where they apply.

@@ -11,7 +11,9 @@ description: >-
 
 # Toby SWD Testing
 
-Test what callers rely on through the public interface. Before editing a failing test or the code, find out which is wrong. Preserve coverage when repairing a test. Assert call order only when callers rely on it.
+Call the public interface and check what the caller sees. Assert call order only when callers rely on it.
+
+Find out whether the test or product is wrong before you edit either one. Preserve coverage when repairing a test.
 
 When a behavior is hard to test, extract a smaller module with a real interface and test through it. Never expose private internals only for a test.
 
@@ -25,7 +27,7 @@ Name each test for the behavior it checks (`rejects an expired token`), and neve
 
 ## Assertions
 
-Assert time, field order, formatting, and optional fields when callers rely on them. Use a fixed clock to test expiry.
+Check time, field order, formatting, and optional fields when callers rely on them. Use a fixed clock so expiry tests give the same result on every run.
 
 - Assert the specific value or field that proves the behavior happened, or assert an inexact output within a justified tolerance.
 - Use subset matching when only a few fields matter. Use full equality or a snapshot only when the whole structure is the contract (such as a schema or wire format).
@@ -33,9 +35,11 @@ Assert time, field order, formatting, and optional fields when callers rely on t
 
 ## Coverage
 
-Cover the success path, each documented failure mode, and the boundary conditions, then stop. Keep one behavior per test, with as many assertions as that behavior needs. Default to concrete example inputs, and add a property test when checking a round trip or an invariant across inputs.
+Cover the success path, each documented failure, and the boundary conditions. Keep one behavior per test and use as many assertions as it takes to prove it.
 
-For a migration that alters or backfills an existing table, use an isolated test database with pre-migration rows, including nulls and boundary values. Get approval before running the migration. Run it and assert the migrated rows. Check that a test drives each new entry point (route, CLI command, screen, consumer, or job), and open `toby-swd-e2e` when none does.
+Start with concrete examples. Add a property test to check a rule across generated inputs. For example, decoding an encoded value should return the original.
+
+For migrations that alter or backfill existing tables, follow `references/dependencies.md`. For each new route, command, screen, consumer, or job without entry point coverage, open `toby-swd-e2e`.
 
 ## Independence
 
@@ -54,7 +58,7 @@ Skip the initial test for docs or formatting, or while the design is open. You c
 
 Run the same focused check before and after each change. Save both outputs. Quote unexpected results or any the user requests.
 
-For a fix or feature, verify that the original code fails the intended assertion. A missing dependency or setup error blocks the check. Watch the same test pass after the change.
+For a fix or feature, verify that the original code reaches and fails the assertion for the behavior you changed. If setup fails or a dependency is missing, the check is blocked. Watch the same test pass after the change.
 
 If the edit came first, put the test in a disposable copy of the original code. Preserve the user's other changes. If you can't reproduce the original failure, say which part remains unverified.
 
@@ -66,7 +70,7 @@ For unchanged behavior, both runs must pass. Check nearby callers too. If you ra
 
 ## Test doubles
 
-Pick the first dependency option below that runs fast and deterministically:
+Choose the first option that runs fast and gives the same result every time.
 
 1. **Real implementation** when it runs fast locally, including domain objects and the repo's test database. Ask before starting a local database or container (`toby-swd-environment`).
 2. **Fake** (a lightweight in-memory implementation with real behavior) when the real dependency is external or slow.

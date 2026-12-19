@@ -19,22 +19,25 @@ Choose a layout that helps the reader understand the subject, compare evidence o
 - **Ink** (`--toby-ink`, `#1a1c1f`) is the near-black background reserved for decision panels, evidence summaries, and section dividers.
 - **Red** (`--toby-accent`, `#c44e3f`) marks only a risk, a broken limit, a value past its threshold, an irreversible action, and the single dot in the artifact logo.
 - **Hairline** is a 1px border or divider (`--border-hairline`), paired with a 12px card radius (18px only on an outer frame).
-- **Eyebrow** is an 11px UPPERCASE label with `+0.12em` letter-spacing above a heading or value.
-- **KV pair** is a mono eyebrow label paired with a tabular-numeral value, and a **Sparkline** is an axis-free inline trace (`80–120px`) inside a table cell or stat card.
-- **Status colors** are the five semantic families (`info`, `stable`, `watch`, `cons`, `unknown`), each with `-soft` (background), `-tint` (border), and `-text` (foreground) tokens.
+An eyebrow is a small label above a heading or value. Use 11px uppercase letters with `+0.12em` spacing.
+
+Pair a label such as `LATENCY (MS)` with a value such as `184`. For these key-value pairs (KV), use a monospace label and digits of equal width so numbers line up.
+
+To show a trend in a table cell or card, draw a sparkline. Draw it without axes at a width of 80–120px.
 
 ## Visual patterns
 
-1. **Status panels.** Give a status panel its family's `-soft` background, `-tint` border, `-text` foreground, and a 4px left strip in the family's main color (`--toby-watch`). Never put a decorative left stripe on a non-status card.
-2. **Section accents.** When a page has multiple sections, assign each section one color from the chart palette in order for its section number, heading rule, and cell pills.
-3. **Density.** Fill reference slides and dashboards densely with KV pairs, stat grids, and sparkline tables unless using the spacious argument mode.
-4. **Three-step reasoning tint.** In a Worked Example or reasoning chain, tint starting premises with `info-soft`, derivation steps with `watch-soft`, and the conclusion with `stable-soft`.
+- Choose status colors by meaning. Use `info` for information, `stable` for normal operation, `watch` for warnings, `cons` for risks and `unknown` for missing information.
+- Use the matching `-soft` background, `-tint` border and `-text` color. Only status panels get a 4px stripe on the left. Use the main status color for that stripe, such as `--toby-watch` for a warning.
+- For multiple sections, assign colors in chart palette order. Repeat each section's color on its number, heading rule and labels in table cells.
+- On reference slides and dashboards, group related values in compact grids or tables. Give a worked example more space when readers need to follow a calculation.
+- In worked examples, use `info-soft` for the starting facts, `watch-soft` for the steps and `stable-soft` for the result.
 
 ## Reference files
 
 Open the references for the parts you need.
 
-- Paragraphs, heroes, feature cards, CTAs, or copy rewrites: `references/copy.md`
+- Page text, headlines, feature cards and button labels: `references/copy.md`
 - Charts, plots, or data visualizations: `references/charts.md`
 - Slide decks (HTML React or `.pptx`): `references/decks.md`
 - UI components (callouts, pills, stat grids, worked examples, decision rows, sparkline tables, code blocks, dialogs): `references/components.md`
@@ -118,7 +121,23 @@ Choose the layout that fits the task. Keep related pieces consistent. For distin
 
 ## Visual details
 
-- **Typography:** use Inter (`400` body, `500` emphasis, `600` headings, never `700`) and JetBrains Mono (`400`, `500`) with `tabular-nums` everywhere. Standard px sizes are `display 34`, `h1 28`, `h2 22`, `section 18`, `body 14`, `body-sm 13`, `meta 12`, `eyebrow 11`, and `mono 13` (deck slide titles scale with `references/decks.md`). Use sentence case for headings and body text, and UPPERCASE with `+0.12em` tracking only on eyebrows.
+Use Inter at weight 400 for body text, 500 for emphasis and 600 for headings. Avoid weight 700. For monospace text use JetBrains Mono at 400 or 500.
+
+Use `tabular-nums` throughout. Keep headings and body text in sentence case. Reserve uppercase letters and `+0.12em` spacing for eyebrows.
+
+| Text | Size (px) |
+| --- | --- |
+| Display | 34 |
+| Level 1 heading | 28 |
+| Level 2 heading | 22 |
+| Section title | 18 |
+| Body | 14 |
+| Small body or monospace | 13 |
+| Metadata | 12 |
+| Eyebrow | 11 |
+
+For slide titles, use the sizing rules in `references/decks.md`.
+
 - **Color and motion:** never use gradients, rainbow scales, glow, colored shadows, spring bounces, scale entrances, or decorative animation. Use only opacity fades, 4–8px menu/toast slides, focus rings, chevron rotation, and user-controlled simulation steps.
 - **Imagery and symbols:** default to paper without stock photos or textures. Never use emoji or dingbats. The allowed symbols are `→` (handoff), `·` (separator), and `±` (uncertainty).
 
@@ -138,4 +157,6 @@ Keep panels that help the reader learn, compare, decide or act. Remove panels th
 
 ## Copy rules
 
-Check factual claims against their sources. Include units with measurements. Put any assumptions or uncertainty next to the claim they affect. Keep labels, instructions and definitions the reader needs. See `references/copy.md` for examples.
+Check factual claims against their sources. Include units with measurements and put any uncertainty or assumptions beside the affected claim.
+
+Keep the labels, instructions and definitions a reader needs to use the visual. See `references/copy.md` for examples.

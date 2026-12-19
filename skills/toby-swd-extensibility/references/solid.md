@@ -4,28 +4,38 @@ Use these five questions to check a design, even when the whole change fits insi
 
 ## Single responsibility
 
-Which decisions can change separately? Calculate the refund deadline in one place. The web route can return an HTTP error for a late refund. The worker can record a skipped job. Neither needs to calculate the deadline.
+Which rules can change independently? Put the refund deadline in one function because the same deadline applies in the web route and the worker.
+
+The route can return an HTTP error and the worker can record a skipped job. Each caller can change how it reports a late refund without changing the deadline.
 
 ## Open-closed
 
-What would you edit if a new customer tier got 60 days to request a refund? Change the deadline rule and its tests. If the route and worker also need to check the tier, move that check into the rule. One switch that covers every tier can be enough.
+Which code changes when you add a case? If a new customer tier gets 60 days for refunds, add the tier in the deadline rule and its tests.
+
+The route and worker still call the same function. Neither needs its own check for the new tier. One switch inside the function can handle every tier.
 
 ## Liskov substitution
 
-Can you switch providers without changing the caller? Run the same tests against each provider. Check valid inputs, results, errors, cancellation, and which writes finish. If a provider rejects a valid input, fix it. If it can't support an operation, give that operation a separate interface. Don't leave a method that throws `NotImplementedError`.
+Can callers swap implementations and still rely on the same behavior? Run the same tests against each provider. Check valid inputs, results, errors, cancellation, and which writes finish.
+
+Fix a provider that rejects a valid input. If only some providers can cancel a payment, give cancellation its own interface. A provider that can't cancel doesn't need a method that throws `NotImplementedError`.
 
 ## Interface segregation
 
-Which operations does each caller use? Check what a read-only provider must implement to run a report. If it has to supply a dummy `delete()`, give the report a read function. Require deletion only for the cleanup job.
+Which operations does each caller need? A report reads records. If it also requires `delete()`, a read-only provider has to supply a dummy method.
+
+Give the report a read function and require `delete()` only for the cleanup job.
 
 ## Dependency inversion
 
-What does the job need from the provider? A reminder job needs `send(message)`. Choose the provider at startup as described in `toby-swd-architecture`. If the provider renames a response field, which callers need edits? Translate the response inside the adapter. Keep the provider's types and connection setup there too.
+Can the caller depend on the operation without depending on a particular implementation? A reminder job needs `send(message)`. At startup, pass it the implementation for the configured provider as described in `toby-swd-architecture`.
+
+Keep connection setup and provider types out of the job. If the provider renames a response field, update the adapter that translates the response. The reminder job can keep using `send(message)`.
 
 ## Compare the calls
 
 For one message, compare `send(message)` with `provider.send(message)`. Pass a function if setup, retries and error handling stay the same. In JavaScript, use `message => provider.send(message)` if the method reads `this.client`. Passing the method alone can lose `this`.
 
-If the caller must commit or cancel a batch, both operations may need the same connection. Give the caller a batch object that uses one connection and cleans up after a failure. If the caller always sends a complete batch, handle the transaction inside `send_batch(messages)`.
+If every caller sends a complete batch, `send_batch(messages)` can manage the transaction. If a caller has to decide later whether to commit or cancel, return a batch object. Its methods use the same connection and clean up after a failure.
 
 Test a successful send and a failed one. Check which messages arrived and whether a retry could send one twice.

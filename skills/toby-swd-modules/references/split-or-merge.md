@@ -4,7 +4,7 @@ This file gives the rules for splitting, merging, extracting, or inlining functi
 
 ## Merge
 
-Merge two pieces when they share a design decision or repeat a rule. Merge them if one interface would save callers from coordinating the steps. Keep blocks separate when they look alike by coincidence and change for different reasons.
+Combine two pieces when they would both need edits for the same rule or when every caller has to run the same steps in order. For example, a caller that opens a file, reads it, and closes it can call one function that handles all three steps. Keep similar blocks separate when they change for different reasons.
 
 ## Split
 
@@ -19,6 +19,6 @@ Two splits work well:
 
 Inline a shared helper back into its callers when it has gained a boolean flag or a branch for each caller. Then extract only the code that every caller still shares.
 
-## Conjoined methods
+## Coupled methods
 
-When you can't understand one function's body without reading another function's body side by side, the two functions are conjoined. Merge them back together or redraw the split so each function stands on its own.
+If a reader needs both function bodies to understand one call, combine the functions or change the split. For example, one function may set a temporary field solely for the next function to read. Pass the value directly or put both steps in one function.

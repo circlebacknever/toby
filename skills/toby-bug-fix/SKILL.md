@@ -21,7 +21,7 @@ To open a skill by path, read `../<skill>/SKILL.md` relative to this skill's fol
 
 1. **Reproduce.** Open `toby-swd-testing` and reproduce the bug with its test-first procedure. When a test harness isn't available, use a bounded command and keep its output. If reproduction fails, follow the investigation step below before attempting a functional repair.
 2. **Classify a failing test.** If a test started failing, follow `../toby-swd-testing/references/failing-tests.md` before changing the test or the code.
-3. **Find the cause.** Trace the failing input to the wrong output using observed evidence and `file:line` citations. State the cause before the first functional edit. A citation locates the code, and the reproduction establishes how it causes the failure. Treat an unproven cause as a guess and gather evidence.
+3. **Find the cause.** Follow the failing input from entry point to output. Show which step produced the wrong result and cite it at `file:line`. State the cause before editing behavior. If the run doesn't establish the cause, gather more evidence.
 4. **Choose the fix.** Fix the cause where the rule is defined. Open `toby-swd-strategy` and `toby-swd-architecture` to check the affected design, including an existing pattern you reuse. Run "Before the first edit" from `toby-swd-campfire` when nearby structure obstructs the repair. Open the applicable skills listed below. If the user also asks for new behavior, use `toby-build` for that part even if it fits in the same file. Keep the original reproduction as a regression test.
 5. **Prove it.** Follow “Prove a change” in `toby-swd-testing`. Run the same regression test on the original defect and on the repair. Then run the focused tests for the affected callers.
 6. **Check the repair.** Run “After the tests pass” in `toby-swd-campfire`. Check your own diff before handoff. Keep independent review read-only.
@@ -30,13 +30,17 @@ To open a skill by path, read `../<skill>/SKILL.md` relative to this skill's fol
 
 Use the design questions in `toby-swd-architecture` to check the finished diff. Trace the repaired rule through every caller, including early returns. If a setting or provider changed, check that each deployment uses the right value and each provider still handles the same calls.
 
-If the repair changes a write or external call, simulate a failure locally and inspect what changed. If the caller retries, check for repeated effects and lost error details. Run the diagnostic check in `toby-swd-observability`, including any queue or outbound call. If the output hides the cause or the affected request, restore those details and repeat the check.
+If the repair changes a write or external call, make that step fail locally and inspect what the operation leaves behind. If the caller retries, check whether it repeats a write or call and whether the original error is still visible.
+
+Run the diagnostic check in `toby-swd-observability`, including any queue or outbound call. If the output hides the cause or affected request, restore those details and repeat the check.
 
 After each correction, rerun the original reproduction and check the nearby callers again. Add a regression test for any new failure you found. Report any check you couldn't run.
 
 ## Investigation
 
-When the failure won't reproduce, state the competing causes and the observation that would distinguish them. Use bounded, reversible instrumentation or fault injection to collect that observation. Keep it inside the affected path, redact sensitive values, and record the command and output. Follow the operating guide's approval rules for external systems and runtime changes.
+When you can't reproduce the failure, say which causes might explain it and what observation would tell them apart. Use a temporary diagnostic or make one step fail to collect that evidence.
+
+Keep changes limited and reversible, redact sensitive values, and record the command and output. Follow the operating guide's approval rules for external systems and runtime changes.
 
 Remove temporary instrumentation when the investigation ends, or keep it as a tested diagnostic improvement. If the evidence still doesn't establish the cause, report what you tried and stop before a functional repair.
 

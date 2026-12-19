@@ -1,20 +1,20 @@
 # Databases and Data Access
 
-This file covers transaction retry wrappers and optimistic versus pessimistic concurrency guards.
+A transaction can fail when another writer changes a row it depends on. Use the rules here to retry safely and prevent concurrent writes from overwriting each other.
 
 ## Transaction retry
 
-Add a `WithRetry(ctx, db, fn)` wrapper when a transaction runs at `SERIALIZABLE` or `REPEATABLE READ`, or when deadlocks or connection resets can occur. Omit the wrapper when a job queue or caller above already retries the operation. Keep the retry safe with three rules:
+Use a `WithRetry(ctx, db, fn)` wrapper for deadlocks, retryable connection resets, and conflicts at `SERIALIZABLE` or `REPEATABLE READ`. Run the whole transaction again on retry. If a job queue or caller already retries the operation, let that layer handle it.
 
-- Retry a connection reset only when it happened before the client sent `COMMIT`, or when `fn` saves an `idempotency key` under a unique constraint.
-- Keep external side effects (emails, HTTP calls, queue publishes) outside `fn` and run them after commit (`toby-swd-hardening`'s `references/messages.md`).
-- Read every row that `fn` uses inside `fn`, so each retry recomputes on fresh rows and doesn't overwrite concurrent updates with stale values.
+- A connection reset after the client sent `COMMIT` can hide a successful write. Retry a reset only if it happened before `COMMIT`, or if `fn` records a unique idempotency key so a repeat can't apply the write twice.
+- Database rollback can't undo an email, HTTP call, or queue publish. Run these after commit, outside `fn` (`toby-swd-hardening`'s `references/messages.md`).
+- Read every row that `fn` uses inside `fn`. Each retry then recomputes from current rows and doesn't overwrite concurrent updates with stale values.
 
 ## Concurrent writes
 
-Under `READ COMMITTED`, two concurrent transactions can read the same row and both pass a check. Pick one guard per contended table and use it consistently:
+Under `READ COMMITTED`, two transactions can both read the same stock count and decide there's enough for one more sale. Pick one way to guard writes to each contended table and use it consistently.
 
-- **Optimistic:** `UPDATE ... SET version = version + 1 WHERE id = $1 AND version = $2`. When zero rows change, reload the row and re-evaluate. Use this when conflicts are rare.
-- **Pessimistic:** `SELECT ... FOR UPDATE` inside a short transaction that locks rows in a fixed primary-key order to prevent deadlocks. Use this under high contention.
+- When conflicts are rare, use optimistic concurrency. Update only if the version still matches what you read (`UPDATE ... SET version = version + 1 WHERE id = $1 AND version = $2`). If zero rows change, reload the row and check again.
+- When conflicts are frequent, use pessimistic locking. Use `SELECT ... FOR UPDATE` in a short transaction so another writer waits for the lock. Lock rows in a fixed primary-key order to prevent deadlocks.
 
 Don't mix optimistic and pessimistic updates on the same table, because a writer skipping the version bump or lock reopens the race.

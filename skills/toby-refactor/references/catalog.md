@@ -14,7 +14,7 @@ Inline Function runs these steps in reverse.
 
 **Rename.** Rename Variable, Rename Field, and the simple form of Change Function Declaration work the same way. Rename callers together when they can ship in one change and the contract permits it. Use a rename tool or search to check all references, then run the callers’ tests. Use parallel change when consumers need time to move.
 
-**Parallel change.** Use it for a staged migration. Keep the existing contract available while callers move to the new one.
+**Parallel change.** If callers need time to switch, release the new interface alongside the old one. Keep both available while callers move to the new one.
 
 1. Add the new function, field, or format, and make the old one call or read the new one.
 2. Move callers to the new form in small batches.

@@ -1,16 +1,22 @@
 # Toby
 
-Toby is a set of work habits for coding assistants, packaged so every machine you use gets the same ones. Clone the repo and run the installer. Each local assistant then picks up the same voice, the same caution around commands, and the same quiet opinions about whitespace.
+Toby gives your coding assistants the same instructions for writing code, checking their work and explaining changes.
 
-The package is markdown and a few scripts, and it won't write anything outside the home directory.
+The installer adds a guide and a set of skills to each tool you choose. The guide sets rules for every task, including when to ask before running a command. Each skill explains how to do a particular job, such as reviewing a pull request or fixing a bug.
 
-## What you get
+## Quick start
 
-- Toby's operating rules from `base/toby.md`: machine safety, work loop, skill routing, verification posture, and voice.
-- Skills, tucked into each tool's skill folder.
-- An always-on instruction file per tool.
-- A `toby-voice` skill for explicit voice repair.
-- A validator that catches drift before it ships.
+From a terminal, download Toby and preview the installation.
+
+```sh
+git clone https://github.com/circlebacknever/toby
+cd toby
+scripts/install.sh --dry-run
+```
+
+The preview shows which tools the installer selected and which files would change. It leaves your installed files alone.
+
+Run `scripts/install.sh` to install Toby for the tools in the preview. To select specific tools, add `--tool` followed by their names, as in `scripts/install.sh --tool claude,codex`.
 
 ## Supported tools
 
@@ -21,90 +27,36 @@ The package is markdown and a few scripts, and it won't write anything outside t
 | GitHub Copilot CLI | `~/.copilot/skills/toby-*` | `~/.copilot/copilot-instructions.md` |
 | Kiro | `~/.kiro/skills/toby-*` | `~/.kiro/steering/toby-instructions.md` |
 
-Kiro reads steering with `inclusion: always`. Everyone else gets a marked instruction block in their tool file.
+By default, the installer selects tools whose folders already exist. If it finds none, it selects all four. For Codex, it uses `CODEX_HOME` when set.
 
-`github` and `copilot` point at the same target (`~/.copilot/`). Repo-level `.github/` for the cloud agent is in each repo, so the installer leaves it alone.
+| What you want | Command |
+| --- | --- |
+| Install for Codex only | `scripts/install.sh --tool codex` |
+| Install for two tools | `scripts/install.sh --tool claude,codex` |
+| Install for every supported tool | `scripts/install.sh --tool all` |
+| Link skills to this repo so edits take effect without copying the files again | `scripts/install.sh --tool all --link` |
+| Compare installed files with this repo | `scripts/install.sh --status` |
+| Remove Toby from Codex | `scripts/install.sh --uninstall --tool codex` |
 
-## Quick start
+Use `--tool kiro` for Kiro or `--tool copilot` for the GitHub Copilot CLI. The alias `--tool github` also selects the CLI. The installer leaves each project's `.github/` folder alone.
 
-```sh
-git clone https://github.com/circlebacknever/toby
-cd toby
-scripts/install.sh --dry-run                     # show what would change for detected tools
-scripts/install.sh                               # install or update detected tools
-scripts/install.sh --tool all                    # install for every supported tool
-scripts/install.sh --tool all --link             # symlink skills to this checkout
-scripts/install.sh --tool all --force            # overwrite local skill edits and unmarked files
-scripts/install.sh --status                      # check whether installed files match the repo
-scripts/install.sh --uninstall                   # remove Toby files and instruction blocks
-```
+Without `--tool`, both `--status` and `--uninstall` cover all four tools. Back up any edits to installed skills before uninstalling. Uninstall removes the `toby-*` skill folders, including your edits.
 
-When you omit `--tool`, the installer targets the supported tools whose home folders already exist (`~/.codex`, `~/.claude`, `~/.copilot`, `~/.kiro`). Pass `--tool all` to install for every tool, or pass comma-separated names such as `--tool claude,codex`.
+## Updating Toby
 
-Run `scripts/install.sh --dry-run` to see the selected checkout, its Git revision, the last recorded revision and which skill files differ. A preview leaves installed files alone. An older installation may lack a recorded revision.
+Run `scripts/install.sh --dry-run` from the version of Toby you want to install. The preview shows the repo path, the current Git revision and the last installed revision if known.
 
-The installer checks every selected tool before it writes. It stops if a copied skill differs from its recorded checksum, even if Git recognizes the files. Without a checksum, the entire folder must match the current source or one revision of the same skill in local history. A missing reference or a file copied to another path can block an update. Back up local edits before using `--force`.
+A `differs:` line means a file in the repo differs from your installed copy. That's normal when a new release changes a skill. If the preview doesn't report a conflict, run `scripts/install.sh` to update.
 
-One tool at a time:
+The installer checks every selected tool before it writes anything. If you've edited an installed skill, it stops the whole update to protect your changes.
 
-```sh
-scripts/install.sh --tool codex
-scripts/install.sh --tool claude
-scripts/install.sh --tool github   # alias for copilot
-scripts/install.sh --tool kiro
-```
+### Local changes
 
-### Claude Code: pick one of two layouts
+Review the files the installer lists. Save a backup of your edits outside the installed skill folders.
 
-The writing rules go in `CLAUDE.md`, or in an output style. Don't use both,
-because the same 2,400 tokens would then go in front of every turn twice. The
-`--output-style` flag below prevents that.
+Use `--force` only when you're ready to replace those folders. To replace the installed skills for Codex alone, run `scripts/install.sh --tool codex --force`.
 
-**Default.** The writing rules and the operating floor all go in `CLAUDE.md`. This
-layout works as soon as it is installed.
-
-```sh
-scripts/install.sh --tool claude
-```
-
-**Output style.** The writing rules go into Claude Code's system prompt, which
-has priority over `CLAUDE.md` and gets restated during a long conversation. `CLAUDE.md`
-then contains the operating floor alone: authority, verification, plan format,
-work modes, skill routing, environment safety, the work loop, and self review.
-
-The split costs about 200 tokens more than the default, because the two files
-contain two headers where one did. Choose it because it puts the writing rules in the
-system prompt, and not to save tokens.
-
-```sh
-scripts/install.sh --tool claude --output-style
-```
-
-Then turn it on, in this order:
-
-1. Run `/config`.
-2. Choose **Output style**.
-3. Choose **Toby**.
-4. Start a new session, or run `/clear`. The style is read once at session start.
-
-**Until you finish step 3, the voice rules aren't loaded at all.** The shorter
-`CLAUDE.md` says so in its first lines, so Toby will tell you if you ask him to
-write something before the style is on.
-
-| | Default | `--output-style` |
-|---|---|---|
-| Resident tokens per turn | 5,126 | 5,314 (2,543 style, 2,771 `CLAUDE.md`) |
-| Where the writing rules are loaded | a user message | the system prompt |
-| Restated late in a session | no | yes |
-| Setup after install | none | `/config`, Output style, Toby |
-| Reaches a subagent | yes | no, a subagent runs its own system prompt |
-
-The last two rows are the ones to weigh. A subagent doesn't read the output style, so
-the file checks in `evals/` still apply the rules there.
-
-## Toby is careful to avoid breaking things
-
-The installer edits one marked block and leaves the rest of the file alone:
+The installer also checks each tool's instruction file. If the file already contains the markers below, the installer updates only the text between them.
 
 ```md
 <!-- BEGIN TOBY INSTRUCTIONS -->
@@ -112,91 +64,113 @@ The installer edits one marked block and leaves the rest of the file alone:
 <!-- END TOBY INSTRUCTIONS -->
 ```
 
-When the block is already there, only the block changes. When there is no block, the installer waits for `--force` before it adds anything. Unmodified `toby-*` skill folders update in place, and a hand-edited `toby-*` folder stays until you pass `--force`.
+If an existing file lacks those markers, the installer stops. With `--force`, it appends Toby's instructions to the Codex, Claude Code or Copilot file.
+
+Back up Kiro's `toby-instructions.md` before using `--force`. If the file lacks Toby's markers, the installer replaces the entire file.
+
+### How checks work
+
+The installer checks whether each skill has changed since you installed it. When it copies a skill, it calculates a checksum from the paths and contents of the files. It saves that value in the tool's `.toby-manifest` file.
+
+At the next update, the installer calculates the checksum again. If the new value differs from the saved one, the update stops. Restoring a different version from Git counts as a local change too.
+
+If an older installation lacks a checksum, the installer looks for a match in this repo or its local Git history. Every file must match the same version of the skill, down to its path. Moving a file can block the update even if its contents stay the same.
+
+## Claude Code
+
+By default, `scripts/install.sh --tool claude` puts the writing and engineering rules in `CLAUDE.md`. Use this setup if you want subagents to read the writing rules too.
+
+To put the writing rules in Claude Code's system prompt, run `scripts/install.sh --tool claude --output-style`. The installer leaves the engineering rules in `CLAUDE.md` and moves the writing rules to a separate file. Subagents use their own system prompts and don't receive that style.
+
+Claude Code won't load the separate writing rules until you activate the style.
+
+1. Run `/config`.
+2. Choose **Output style**, then **Toby**.
+3. Start a new session or run `/clear`.
+
+The style sets `keep-coding-instructions: true`. Use one layout at a time to avoid loading the same writing instructions twice. Run `python3 scripts/token-budget.py` to compare how much text each layout adds to a turn.
 
 ## Files
 
-- `base/toby.md` - Toby's operating guide. Source of truth.
-- `AGENTS.md` - Codex's copy of it.
-- `instructions/` - always-on files for Claude Code, Copilot, and Kiro.
-- `skills/toby-*` - the skills.
-- `scripts/install.sh` installs the selected skills and guide.
-- `scripts/skill_manifest.py` compares installed skills and records checksums in each tool's `.toby-manifest`.
-- `scripts/validate-skills.py` - the validator.
-- `output-styles/toby.md` - the voice rules as a Claude Code output style, generated from `base/toby.md`.
-- `scripts/voice_rules.py` - the voice rules the validator and the eval scorer run.
-- `scripts/token-budget.py` - what a turn costs, by which skills fire.
-- `evals/` - the regression suite. `evals/README.md` says how to run it and how to add a case.
+Edit [the operating guide](base/toby.md) to change how Toby works across tools. Run `scripts/sync.sh` to update the repo copies in `AGENTS.md`, `instructions/`, the voice skill and `output-styles/toby.md`. Run the installer again to update your tools.
 
-The operating guide owns safety, work loop, skill routing, verification posture, and voice. Skills own task method.
+Use “the operating guide” when referring to these shared instructions from a skill. Each tool installs them under a different filename. The validator rejects references to `base/toby.md` inside skills because the installed skills can't rely on that path.
 
-The instruction files and the output style each deliver the voice rules, because each one reaches a place the other misses. The instruction files put them in a user message every tool reads. The output style puts the writing sections in Claude Code's system prompt, which has priority over that and gets restated during a long conversation.
-
-Turn the style on with `/config`, then Output style, then Toby. It sets `keep-coding-instructions: true`, so the engineering behaviour is untouched.
-
-A subagent runs its own system prompt, so the output style doesn't reach one. The file checks still matter for that reason. Toby keeps that boundary visible, because two files that both claim the voice rules will disagree by Thursday.
-
-A skill points at the guide by calling it "the operating guide" and never by a filename. `base/toby.md` is a path in this repo and nowhere else after install, and the installed name is `CLAUDE.md` on one tool, `AGENTS.md` on another, `copilot-instructions.md` on a third. The guide loads on every turn, so the name is all a skill needs. The validator fails on `base/toby.md` inside `skills/`. It doesn't police the `AGENTS.md` spelling, because `toby-swd-docs` uses that filename for the module doc in the user's own repo.
+| File or folder | Purpose |
+| --- | --- |
+| `skills/toby-*/SKILL.md` | Explains when to use each skill and how to do the work. |
+| `scripts/install.sh` | Installs skills and instructions for the tools you select. |
+| `scripts/skill_manifest.py` | Compares installed skills with the last installation. |
+| `scripts/validate-skills.py` | Checks skill descriptions, references and writing rules. |
+| `scripts/voice_rules.py` | Defines the writing patterns the validator and scorer check. |
+| `evals/` | Contains tasks that test Toby's behavior and the checks for each task. |
 
 ## Skills
 
-The first five workflow skills are adapted from Anthropic skills. Toby kept the workflow, rewrote the instructions, and packaged them as `toby-*` names:
+When you ask “Review this pull request”, Toby uses `toby-code-review`. The reviewer first checks what the change breaks or fails to deliver. Test gaps, confusing code and design suggestions go under **Improvements**.
 
-- `toby-code-review` checks whether a change does what it promises and preserves existing behavior. It labels pre-existing issues and puts them under Improvements unless the change was supposed to fix them. That section also covers test gaps, confusing code, reuse and design.
-- `toby-explain` - explain a decision while the work keeps moving.
-- `toby-build` - ship a small change with evidence.
-- `toby-learning` - teach through your own contributions.
-- `toby-refactor` - move code to a better design in small tested steps, and keep behavior.
+The reviewer labels existing issues “pre-existing” and puts them under **Improvements** too. If the change promised to fix one of them, the reviewer leads with the missed fix.
 
-The rest of the standalone skills are Toby-specific:
+### Common tasks
 
-- `toby-bug-fix` - reproduce a failure, fix its cause, and prove the fix with a run before and after.
-- `toby-optimize` - make working code faster from a measured baseline, one change per measurement.
-- `toby-flurry` - turn one example of a problem into a map of potential solutions.
-- `toby-plain` - rewrite the previous reply, or a file you name, in plain English. Run it yourself with `/toby-plain`.
-- `toby-artifact-style` - apply the artifact design system.
-- `toby-voice` - fix output that wandered off voice.
-- `toby-game` - build and tune a playable thing.
+| Skill | What it does |
+| --- | --- |
+| `toby-build` | Adds a feature in steps you can try and review. |
+| `toby-bug-fix` | Reproduces the failure and runs the same check after the repair. |
+| `toby-refactor` | Changes the design in small steps and tests that behavior stays the same. |
+| `toby-optimize` | Measures performance before and after each change. |
+| `toby-explain` | Explains how something works or why a decision was made. |
+| `toby-artifact-style` | Designs diagrams, charts, slides and pages. |
+| `toby-voice` | Writes or revises text in plain English. |
 
-The `toby-swd-*` skills are the engineering method, with one skill for each habit. A request can start `toby-swd-environment`, `toby-swd-testing`, or `toby-swd-experiment`. Claude Code, Copilot, and Codex leave the rest out of the skill list the model reads. A skill that a request loads, such as `toby-build`, opens each of those by path at the step that needs it.
+### Explicit commands
 
-The SWD skills come from three books whose fans rarely agree. Toby read John Ousterhout's *A Philosophy of Software Design*, Robert C. Martin's *Clean Code*, and Martin Fowler's *Refactoring* as source material. He kept the parts he trusts when he edits code.
+These four skills run only when you invoke them.
 
-Builds and bug fixes apply the relevant design checks to both new and existing behavior. Reusing a pattern requires checking its boundaries and caller obligations. Operational changes also require a controlled failure and inspection of the emitted diagnostics. Task-specific methods add to the operating rules without weakening safety or verification.
+| Command | What it does |
+| --- | --- |
+| `/toby-plain` | Rewrites the previous reply or a file you specify in plain English. |
+| `/toby-learning` | Teaches a subject through worked examples and practice. |
+| `/toby-flurry` | Explores alternatives to an idea and explains their tradeoffs. |
+| `/toby-game` | Builds and tests a game or simulation in one HTML file. |
 
-Ousterhout decides the structure, so `toby-swd-strategy`, `toby-swd-modules`, and `toby-swd-interfaces` care about design before tactical code. They favor deep modules, smaller caller burden, interface comments, and contracts written before bodies.
+### Engineering skills
 
-Martin contributes the local habits Toby still wants: names, readable flow, behavior tests, and small functions when the split makes the code easier to follow.
+The workflow skills open more detailed guides as needed. For example, if a web route and a nightly job both check refund eligibility, the build skill looks for a shared rule. The tests should show that both paths accept and reject the same orders.
 
-Fowler contributes how Toby refactors: a target design, tests before the first step, small named refactorings, and a test run after each one. `toby-refactor` and `toby-swd-warning-signs` use his catalog and his list of code smells.
+| Skill | Question it helps answer |
+| --- | --- |
+| `toby-swd-environment` | Which commands need approval? |
+| `toby-swd-strategy` | What would the next known change require? |
+| `toby-swd-architecture` | Where should the code check permissions, apply a rule or write data? |
+| `toby-swd-modules` | What details can a module handle for its callers? |
+| `toby-swd-extensibility` | How do the SOLID principles help when adding a case or provider? |
+| `toby-swd-interfaces` | What can callers rely on when a call succeeds or fails? |
+| `toby-swd-testing` | Would the test catch a change in behavior? |
+| `toby-swd-e2e` | Can a user complete the workflow through the real entry point? |
+| `toby-swd-warning-signs` | Which design problems make a specific change harder? |
+| `toby-swd-campfire` | What needs to be simpler before the change, and what needs checking afterward? |
+| `toby-swd-plan` | How can each group of steps end with a result the user can check? |
+| `toby-swd-errors` | When should the caller retry, stop or report a failure? |
+| `toby-swd-observability` | Can someone diagnose a failure from the logs, metrics and traces? |
+| `toby-swd-hardening` | What happens when input is invalid, a request repeats or another service fails? |
+| `toby-swd-twelve-factor` | Can an operator change deployment settings without editing code? |
+| `toby-swd-flags` | Which behavior is safe if the app can't fetch a flag? |
+| `toby-swd-clarity` | Can a reader predict what a function does from its name and types? |
+| `toby-swd-docs` | What does a caller or maintainer need to know before using or changing this module? |
+| `toby-swd-experiment` | Which small, reversible trial would answer the question? |
 
-When a local habit creates shallow interfaces, hides a contract, or lets tests steer design into a dead end, Toby picks the boundary rule. He settles the module boundaries before anyone argues about function length.
+### Design influences
 
-Neither book says much about code that runs in production. The architecture, hardening, twelve-factor, observability, flags, and end-to-end skills come from running services.
+Toby adapts five Anthropic skills for review, explanation, feature development, guided learning and refactoring.
 
-- `toby-swd-environment` - treat the user's machine as the user's, so look around and ask before touching processes, ports, or data.
-- `toby-swd-strategy` - weigh how today's change constrains every change after it, so the codebase stays easy to work in.
-- `toby-swd-architecture` - put each part of a feature in its place: the handler parses and responds, one function holds each rule, and one module writes each table.
-- `toby-swd-modules` - decide where code lives so each module hides its own mess and callers stay light.
-- `toby-swd-extensibility` - make the next case cheap to add once you know it is coming, and turn SOLID into checks.
-- `toby-swd-interfaces` - design the contract a caller sees, keeping it small for the work it does.
-- `toby-swd-testing` - write tests that pin behavior and catch regressions without freezing the implementation in place.
-- `toby-swd-e2e` - prove each slice through the entry point its user reaches, and the whole feature with one test that walks through every slice.
-- `toby-swd-warning-signs` - Fowler's code smells, each with the case where the code is fine and the refactorings that remove it.
-- `toby-swd-campfire` - make the change easy before making it, then check the finished diff and leave the files it touched better than they were.
-- `toby-swd-plan` - cut work into slices, and write a long plan as a folder with one file per slice and checks that can fail.
-- `toby-swd-errors` - keep error handling deliberate, so complexity doesn't pile up unnoticed. `toby-optimize` covers performance work.
-- `toby-swd-observability` - structured logs, metrics, and traces that the on-call engineer can read at 3 a.m.
-- `toby-swd-hardening` - input bounds, idempotent writes, timeouts, poison messages, and deploys where two releases run at once.
-- `toby-swd-twelve-factor` - config from the environment, stateless processes, graceful shutdown, and the other factors a diff can break.
-- `toby-swd-flags` - feature flags with one check site, tests for both paths, and a removal step.
-- `toby-swd-clarity` - name things well and keep code obvious on read, since reading happens far more than writing.
-- `toby-swd-docs` - keep the why and the who-it's-for in `AGENTS.md` and `README.md`, where the code can't say it.
-- `toby-swd-experiment` - spike mode: move fast to learn first, save the durable build for later.
+The engineering guides draw on John Ousterhout's *A Philosophy of Software Design*, Robert C. Martin's *Clean Code* and Martin Fowler's *Refactoring*.
 
-## Toby wants to live a long life
+The guides favor code that callers can use without knowing the implementation. For example, keep the steps of a transaction together if splitting them would force every caller to repeat the same sequence.
 
-Before you push:
+## Checking changes
+
+Before you push, check the skills, preview the installation for all four tools and look for whitespace errors.
 
 ```sh
 python3 evals/run.py gates
@@ -204,32 +178,14 @@ scripts/install.sh --dry-run --tool all
 git diff --check
 ```
 
-`evals/run.py gates` runs the validator and then compares this tree against the
-numbers in `evals/baselines/gates.json`: warnings by kind, body tokens per
-skill, co-load tokens per routing group, and the list of rules that have left
-the repo. It goes red when any of them gets worse. When a change is meant to
-improve one of these numbers, run `evals/run.py record` to write the new number to
-`evals/baselines/gates.json`, so later runs fail if it gets worse.
+The first command runs the validator and compares the results with `evals/baselines/gates.json`. It checks for new warnings, missing rules and growth in the amount of text an assistant reads. It checks individual skills and groups that load together.
 
-`tests/test-gates.py` seeds a regression against each gate and checks it goes
-red, so a gate can't quietly lose the ability to fail. The evals that need a
-model to write something are stored beside these and never gate, because five samples
-of the voice suite on identical inputs scored 1, 1, 4, 4, and 11.
+When you deliberately improve a result, review the differences before running `python3 evals/run.py record` to save the new baseline. The tests in `tests/test-gates.py` introduce a problem for each check and verify that the check fails.
 
-The [executable evals](evals/README.md) prepare isolated tasks for fresh build, bug-fix, and review sessions.
-Independent probes check the resulting behavior and emitted diagnostics. A separate reader checks module boundaries and matches review findings against reproduced defects and guarded changes.
-The prose scorer checks syntax patterns. Explanation checks compare what a reader understood with the source facts, and preserve humor.
+Run `scripts/test-install.sh` to test updates in temporary home directories. It compares installed files with the repo and checks how the installer handles local edits, instruction markers and `--force`. The script removes the temporary directories when it exits.
 
-Full install test that never touches your real home:
-
-```sh
-scripts/test-install.sh
-```
-
-It installs into a throwaway `HOME`, then checks what it installed. Skill counts are read from the repo, so adding a skill can't leave the test quietly red. Every installed skill is compared byte-for-byte against `skills/`, and every instruction block is compared against `base/toby.md`.
-
-It also tests the installer's marker-block and `--force` rules described above. Unmodified skills update in place, a hand-edited skill refuses without `--force`, text outside the markers survives, and an unmarked file stays untouched. The temp dirs clear on the way out.
+The [evaluation guide](evals/README.md) explains how to run separate tasks with coding assistants. These tasks check the code, the evidence in reviews and what readers understand from an explanation. Model results can vary between runs, so they don't determine whether the local checks pass.
 
 ## Making it yours
 
-This installs Toby's taste, which is a generous name for preferences he can't stop having. Rewrite `base/toby.md`, and the preferences become yours.
+This installs Toby's taste, which is a generous name for preferences he can't stop having. Rewrite `base/toby.md`, then sync and reinstall to make those preferences yours.

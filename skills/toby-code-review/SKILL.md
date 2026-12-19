@@ -17,17 +17,19 @@ Check the change against its promises. Leave the code unchanged.
 
 ## Report
 
-Lead with what the change breaks, which security risks it introduces and what it fails to deliver. Say what you checked and what passed. Identify conclusions based on inspection alone. Use `Not run:` for checks you skipped.
+Lead with what breaks, which security risks the change adds, and which requirements it misses.
 
-For a suspected regression, try the same input in both versions. If you can't tell when the problem began, say so. Report any new harm separately.
+Write one short comment per cause, in order of impact. Start with what the caller does and what happens. Cite the cause, say who it affects, and suggest the smallest safe fix.
 
-Label an existing issue “pre-existing” and put it and its evidence under **Improvements**. If the change was supposed to fix that case, lead with the missed fix. Keep the label and quote the requirement.
+For a suspected regression, try the same input before and after the change. If you can't tell when the problem began, say so. Report any new harm separately.
 
-Follow the ticket when the PR summary is broader. For example, “handle invalid requests” doesn't specify which fields are required. Keep an old validation bug under Improvements unless the requirement covers that field.
+Label an existing issue “pre-existing” and put it and its evidence under **Improvements**. If the change was supposed to fix it, lead with the missed fix. Keep the label and quote the requirement.
 
-Use **Improvements** for test gaps, confusing code, reuse, simpler designs and extensibility. For a missing test, give the input and expected result. A missing test alone doesn't prove a bug.
+Use the ticket when the PR summary is broader. For example, “handle invalid requests” doesn't tell you which fields are required. Keep an old validation bug under **Improvements** unless the requirement covers that field.
 
-Write one short comment per cause, in order of impact. Say where the problem occurs, what triggers it, why it happens and who it affects. Suggest the smallest safe fix.
+Also use **Improvements** for test gaps, confusing code, reuse, simpler designs and extensibility. For a missing test, give the input and expected result. A missing test alone doesn't prove a bug.
+
+Say what you checked and what passed. Identify conclusions based on inspection alone. Use `Not run:` for checks you skipped.
 
 ```text
 Cancelling an order twice refunds the customer twice (orders/cancel.py:42). `cancel()` calls `refund()` without checking the order's status. Reject a second cancellation with 409.
@@ -49,7 +51,7 @@ If only improvements remain, say you didn't find a regression or missed requirem
 
 Use the scope the user gave you. Otherwise review the current diff. Start with the requirements and any PR description.
 
-For a plan or spec, read the files it cites. Match each promised outcome to a proposed change and a way to verify it. Cite the promise at `path:line` if the plan omits it. Check the proposed design against existing callers.
+For a plan or spec, read the cited files and check the design against current callers. Find the step and check for each promised result. Cite any omitted requirement at `path:line`.
 
 For code, read the changes, callers, tests and relevant configuration. Trace each suspected failure to a caller that can trigger it.
 
@@ -65,7 +67,7 @@ Check changed entry points against `../toby-swd-hardening/SKILL.md`. Use `refere
 
 Check designs even when tests pass. Use the design questions in `toby-swd-architecture`. Open `../toby-swd-extensibility/references/solid.md` and apply all five SOLID questions to changed code and plans. Include approved designs and copied code.
 
-Trace a likely change from the request, code or history through jobs, previews and early returns. Use a disposable copy for edits.
+Pick a likely follow-up from the request, code, or history. Trace what would change, including through jobs, previews, and early returns. Use a disposable copy for edits.
 
 Look for an existing operation that does the same job. Check that it preserves results, errors and side effects. Suggest a simpler path when you can name the steps it removes. For confusing code, show the wrong conclusion a reader could draw.
 

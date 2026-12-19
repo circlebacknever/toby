@@ -16,9 +16,11 @@ Open with the user's intent in their words, the result, the work mode, and the c
 
 ## Slices
 
-Group everything one action needs in a slice, including routes, migrations, jobs and emails. Put unrelated actions in separate slices.
+Give each slice one result a person can try. Put the route, migration, job, or email that the result depends on in the same slice. Give unrelated results their own slices.
 
-Name each slice for a result the user can see, such as `invite shows up as pending`. Use the same name in headings, filenames and progress reports. Order slices so every slice leaves the system working. When an earlier slice deploys before a later slice completes the flow, guard it with an off-by-default release flag (`toby-swd-flags`).
+Name each slice for its result, such as `invite shows up as pending`. Use the same name in headings, filenames, and progress reports.
+
+Leave the system working after each slice ships. If a later slice completes the workflow, use an off-by-default release flag to hide the unfinished parts (`toby-swd-flags`).
 
 ## File layout
 
@@ -37,13 +39,17 @@ For a new case or step in a sequence, open `toby-swd-extensibility`. In the rele
 
 Open `toby-swd-modules` and `toby-swd-interfaces` when boundaries or contracts change. Open `toby-swd-hardening`, `toby-swd-observability`, and `toby-swd-twelve-factor` for the operational behavior the change affects, including existing paths. Put required safeguards and their checks in the slice that needs them.
 
-Write each checkbox in one or two sentences. Put any behavior-preserving refactor first in the slice that needs it and prove it with existing tests. Give each step the file path, whether it creates, edits, or deletes the file, what changes there, and the criterion number it serves. Give any command on the operating guide's or `toby-swd-environment`'s approval list its own step with the exact command.
+Write each checkbox in one or two sentences. Put any behavior-preserving refactor first in the slice that needs it and prove it with existing tests. For each step, give the criterion number and explain what you'll create, edit or delete at each path.
+
+If the operating guide or `toby-swd-environment` requires approval, put the exact command in its own step.
 
 Check off each step as it finishes. When work departs from an approved step or turns up a missing step, update the plan and state what changed before continuing. Include a step-level check only when it can fail while the group's end-to-end check passes (such as a unit test for duplicate rejection).
 
 ## Verification
 
-Start each group's verification with the end-to-end check (`toby-swd-e2e`) that drives the slice's entry point. Run each check before and after the slice's edits and record the output under the check. Checks for new behavior must fail (`FAIL`) before and pass (`PASS`) after. Existing behavior must pass (`PASS`) both times.
+Start verification with a check that uses the same screen, command, route, or other entry point as the user (`toby-swd-e2e`). Run each check before and after the slice's edits and record both outputs under the check.
+
+A check for new behavior must fail (`FAIL`) before the edit and pass (`PASS`) after. A check for existing behavior must pass (`PASS`) both times.
 
 Leave out checks that pass even when the behavior is broken, such as "`\d invites` lists the columns" or "`grep` finds the new route".
 
@@ -51,6 +57,8 @@ For code that runs in production, trigger a controlled failure. Check the actual
 
 ## The whole feature
 
-In the last group, verify the outcomes against the intent at the start of the plan. When groups form a connected workflow, run it end to end in the order the user follows. For independent outcomes, check each one through its own entry point. Wait for confirmation after each group before starting the next.
+After each slice, show what the checks proved and wait for confirmation before starting the next one.
+
+In the last slice, verify the whole result against the intent at the start of the plan. If the slices form a workflow, run it in the order the user follows. For independent outcomes, check each one through its own entry point.
 
 Open `references/example.md` for a two-slice plan folder example.

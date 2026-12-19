@@ -15,9 +15,9 @@ docs/plans/members/team-invites/
 # Toby's plan for team invites
 
 ## Intent
-The user's words: "Let org admins invite a teammate by email." The result: an
-admin invites an address, sees it as pending, and the teammate opens the email
-link, accepts, and signs in as a member.
+The user asked, "Let org admins invite a teammate by email." An admin enters
+the teammate's address and sees the pending invite. The teammate opens the
+email link, accepts the invite, and signs in as a member.
 
 Done when: `e2e/invites.spec.ts` "invite, accept, sign in" invites an address,
 opens the link from the stub mail server, accepts, and signs in as the new
@@ -41,11 +41,11 @@ Mode: durable implementation.
 - Revoking or resending an invite, unless the user adds it before group 2 starts.
 
 ## Design
-- Structure we chose: an `invites` module with `createInvite(orgId, email, actor)`
-  and `acceptInvite(token)` that writes the `invites` table and enqueues the
-  invite email.
-- Alternative we rejected: storing pending invites in `members` with a `pending`
-  status, which would force every member query to filter out pending rows.
+- In the `invites` module, `createInvite(orgId, email, actor)` writes a pending
+  invite and queues its email. `acceptInvite(token)` uses the token from the
+  email link to accept that invite.
+- Pending invites use their own table so existing member queries return people
+  who have joined without a new filter.
 - Rule: `Invite.isExpired()` computes whether an invite has expired, and both
   `acceptInvite` and the Pending list call it.
 - Hardening: only an org admin can invite, the handler caps the email input at
@@ -122,7 +122,9 @@ the inviter and expiration timestamp.
 
 In the second group, run
 `pnpm e2e invites.spec.ts -g "invite, accept, sign in"` with the flag on.
-The test follows the user's order. It submits the invite on the members
-screen, checks the Pending list, opens the email link, accepts the invite,
-and signs in as the new member. The check fails if any step fails or if the
-new member can't open the members screen.
+The test submits the invite on the members screen and checks the Pending
+list. It follows the email link, accepts the invite, and signs in as the
+new member.
+
+The check fails if any step fails or if the new member can't open the
+members screen.

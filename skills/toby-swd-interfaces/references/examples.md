@@ -1,14 +1,12 @@
-# Worked Examples
+# Interface examples
 
-This file shows how the comment test exposes shallow interfaces in a rate limiter, a UI component, and a file uploader.
+These examples show how to use the comment test to catch work that every caller has to repeat.
 
 ---
 
-## 1. Shallow rate limiter
+## Admit a request
 
-Task: rate-limit API requests per client.
-
-**First quick interface (reject this one):**
+The route needs to know whether it can admit a request from this client. The first design exposes each step of the rate limiter.
 
 ```python
 class RateLimiter:
@@ -18,9 +16,7 @@ class RateLimiter:
     def consume(self, bucket, n) -> bool: ...
 ```
 
-The comment fails the test because callers must fetch a bucket, refill it with the current time, check tokens, and consume in that exact order. That leaks the token-bucket mechanism and call order into every caller.
-
-**Redesigned interface around the single question callers ask:**
+Every route must fetch the client's bucket, refill it using the current time, check the remaining tokens, and spend a token in that order. Move those steps into `allow` so each route can check whether to proceed in one call.
 
 ```python
 class RateLimiter:
@@ -30,15 +26,15 @@ class RateLimiter:
         its limit. Concurrent calls enforce the same per-client limit."""
 ```
 
-The contract states admission, its side effect, and the concurrency guarantee without exposing the algorithm. If callers must return a `Retry-After` header, expose that one value (`allow` returns `RetryAfter | None`) while keeping buckets and refill timestamps private.
+The route can proceed on `True` because `allow` has already recorded the request. On `False`, the route rejects the request. Keep buckets and refill timestamps private.
+
+If routes must send `Retry-After`, have `allow` return `RetryAfter | None`. `None` means the request may proceed. `RetryAfter` gives the delay for a rejected request.
 
 ---
 
-## 2. Overexposed component
+## Show a user
 
-Task: render a user summary in a list, a profile header, and a search result.
-
-**First quick props (reject these):**
+A list entry needs an avatar and a selection action. A profile header and a search result show the same user in different ways. `UserCard` makes each caller set the options for its own use.
 
 ```tsx
 <UserCard
@@ -47,10 +43,9 @@ Task: render a user summary in a list, a profile header, and a search result.
   theme={theme} dense compactOnMobile />
 ```
 
-Callers rendering the common case must choose eight props, and the component only forwards `theme` to a child. Replace the single component with one wrapper per use case over a shared internal component, and read `theme` from context:
+The list caller has to pick settings such as avatar size and name truncation. Give each purpose a component that sets its own defaults and renders the shared internal component. Read the theme from context.
 
 ```tsx
-// Each renders the common case with zero required decisions beyond `user`.
 <UserListItem user={user} onSelect={fn} />
 <UserProfileHeader user={user} />
 <UserSearchResult user={user} query={q} />
@@ -58,14 +53,14 @@ Callers rendering the common case must choose eight props, and the component onl
 
 ---
 
-## 3. Design comparison
+## Upload a file
 
-Task: upload a file to object storage.
+Use `upload(source, key)` when the caller has either bytes or a stream. Both callers make one call, and the module can stream large files without first reading them into memory.
 
-| Design | Caller's common-case burden | Generality | Hides | Verdict |
-|---|---|---|---|---|
-| A: `open()`, `writeChunk()`, `close()` | Manage handle, loop chunks, order calls, handle partial failure | Low | Little, because the caller runs the protocol | Shallow and order-dependent |
-| B: `upload(bytes, key)` | One call | Medium | Chunking, retries, multipart threshold | Deep, but loads whole file in memory |
-| C: `upload(source, key)` where source is bytes or a stream | One call | High | Same as B, plus large-file streaming | Deepest, and covers both small and large files |
+| Design | What the caller does |
+|---|---|
+| `open()`, `writeChunk()`, `close()` | Opens a handle, sends each chunk in order, and cleans up after a partial failure. |
+| `upload(bytes, key)` | Reads the whole file into memory and passes the bytes in one call. The module handles chunks and retries. |
+| `upload(source, key)` | Passes bytes or a stream in one call. The module chooses how to send it and handles chunks and retries. |
 
-Design C passes the comment test and states that `upload` returns only after object storage durably saves the file. That ordering is a caller-visible guarantee. The caller doesn't coordinate multipart steps.
+Document when the upload returns success. If it returns only after object storage durably saves the file, callers can record the object as available after the call succeeds. If the upload fails, state whether callers can retry at the same key and what happens to a partial upload.

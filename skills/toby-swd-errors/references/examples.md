@@ -13,7 +13,7 @@ def remove_session(store, sid):
     del store[sid]
 ```
 
-Callers invoke `remove_session` to ensure a session is gone after logout or a partial failure. Redefine the contract from "delete and raise if absent" to "ensure the session is absent":
+Callers invoke `remove_session` to ensure a session is gone after logout or a partial failure. An already absent session satisfies that contract, so return success.
 
 ```python
 def remove_session(store, sid):
@@ -21,11 +21,11 @@ def remove_session(store, sid):
     store.pop(sid, None)
 ```
 
-Every caller drops its `try/except` block. In the same way, "throw if slice indices are out of range" becomes "return the overlapping slice, or an empty slice when out of range."
+Callers can remove handlers that only catch the missing-session error. A slice API can use the same approach if its contract allows it. Return the overlapping elements, or an empty slice if the range doesn't overlap.
 
 ---
 
-## 2. Aggregating handlers
+## 2. Shared handlers
 
 A web server's route handlers each call `get_param(name)`, which raises when a required parameter is missing. Catching that exception in every route duplicates the same 400 handler dozens of times.
 
@@ -33,7 +33,7 @@ Let `MissingParamError` propagate to one request-dispatch middleware that catche
 
 ---
 
-## 3. Over-masking
+## 3. Hidden failures
 
 A frontend data hook catches every fetch failure and returns an empty array:
 
@@ -42,4 +42,4 @@ try { return await api.getOrders(); }
 catch { return []; } // The caller can't tell an empty order list from a failed request.
 ```
 
-Because an empty list and a network outage return the same value, the screen renders "You have 0 orders" during an outage. Return a tagged union that distinguishes `loaded` (with `[]`) from `failed` so the caller can show a retry state.
+The screen renders "You have 0 orders" during an outage because both outcomes return an empty list. Return a status with the result. The screen can show an empty list for `loaded` with `[]` and a retry control for `failed`.

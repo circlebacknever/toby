@@ -19,10 +19,10 @@ Open `toby-swd-environment` before the first command or edit. Check for the user
 ## Loop
 
 1. Inspect the current behavior. Pick the smallest safe change.
-2. State the candidates and how you’ll compare them. Change one parameter or branch per trial, or use a scratch script.
-3. Report the changed value and what the user should observe.
-4. Run the smallest direct check and record the result. Run all agreed comparisons when measurement settles the question. Use the same inputs for each trial.
-5. When the next choice depends on the user’s judgment, tell them what to look for and wait for their feedback. For animation timing they plan to judge, show one candidate and pause.
+2. State which values or behaviors you'll try and how you'll compare them. Change one parameter or branch per trial, or use a scratch script.
+3. For each trial, say what changed and what the user should observe. Use the same inputs so you can tell whether the candidate caused a difference.
+4. Run the smallest check that shows what happened and record the result. If measurement can settle the question, run every agreed comparison.
+5. If the choice depends on the user's judgment, tell them what to look for and wait for their feedback. If the user is judging animation timing, show one candidate and pause.
 
 ## Scratch code
 
