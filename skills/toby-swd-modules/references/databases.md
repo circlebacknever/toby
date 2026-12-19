@@ -17,7 +17,7 @@ type User struct {
 }
 ```
 
-When one struct serves as the database row, the domain object, and the JSON response, every caller depends on the table schema and secrets can leak if you miss a struct tag. Split the struct when callers must never receive a field (such as `HashedPassword`) or when the database columns and wire format differ:
+When one struct represents the database row, domain object, and JSON response, callers depend on the table schema. A missing JSON tag can expose a secret field. Use a separate response type when the wire format differs from the database columns or the response must exclude a field such as `HashedPassword`:
 
 ```go
 // auth/internal/store/user_row.go

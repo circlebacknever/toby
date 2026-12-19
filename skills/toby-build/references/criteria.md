@@ -4,7 +4,7 @@ Write one criterion for each behavior the user can check. After an experiment, s
 
 1. Observable. Say where the user starts, what they do, and what they see. For an API or command, give the input and the expected result. Rewrite or cut anything you can check only by reading the diff.
 2. Source. Quote only words from the request or ticket. Cite existing behavior at `path:line`. Mark each assumption as `assumed`, even on a line with a quote. Follow the operating guide's Decisions section when a choice needs confirmation.
-3. Check. Give the command and the result that would mean the change failed. If you need approval, credentials, a service, or a device to run it, mark it `unverified` and say why. For strategic work, run each available check before stop 1 and quote the output.
+3. Check. Give the command and the result that would mean the change failed. If you need approval, credentials, a service, or a device to run it, mark it `unverified` and say why. For strategic work, run each available check before you present the criteria and quote the output.
 
 ## Cover the request
 
@@ -20,4 +20,4 @@ Use the words the schema, routes, and UI already use. Give a new product concept
 
 ## After coding starts
 
-Once coding starts, you may widen a criterion and report the change at the next stop. To narrow or drop a criterion, give the reason and the new wording, and wait for approval before the next edit.
+Once coding starts, you may widen a criterion and report the change when you report the slice. To narrow or drop a criterion, give the reason and the new wording, and wait for approval before the next edit.

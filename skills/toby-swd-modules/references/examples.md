@@ -6,9 +6,9 @@ This file shows four module boundary fixes: merging steps that share a format, c
 
 ## 1. Merging steps that share a format
 
-A team splits HTTP handling into `RequestReader` (which reads socket bytes into a string) and `RequestParser` (which parses the string into a request object), describing the design as "first read, then parse".
+A team divides HTTP handling between two classes. `RequestReader` reads socket bytes into a string. `RequestParser` parses that string into a request object.
 
-Because the `Content-Length` header determines where the body ends, `RequestReader` must also parse headers. Both classes depend on the HTTP wire format, and callers must invoke both in sequence.
+The reader needs to inspect the headers to tell where the request body ends. For example, when a request uses `Content-Length`, the reader needs that byte count. Both classes depend on how HTTP encodes requests, and callers have to use them in sequence.
 
 Merge both into one `Request` module behind `Request.receive(socket)`. The wire format stays in one module, the intermediate string disappears, and callers make one call.
 

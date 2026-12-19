@@ -34,13 +34,13 @@ ensure
 end
 ```
 
-The controller checks permission by finding the loan through the member. The admin screen and the overdue job call `renew!` too, so they get the same limit. The summary reports renewal, rejection, or failure with its duration. The framework's error handler records an unexpected exception and its cause once.
+The controller uses the authenticated member to scope the lookup. The route must require member authentication before calling the controller. The admin screen and the overdue job call `renew!` too, so they get the same limit. The summary reports renewal, rejection, or failure with its duration. The framework's error handler records an unexpected exception and its cause once.
 
 `with_lock` reloads the row with `SELECT ... FOR UPDATE` inside a transaction. A second renewal sent at the same moment waits for the first, then checks the limit against the new count.
 
 ## A carrier webhook in Express
 
-Check a webhook's signature on the raw request bytes before you parse them.
+This route accepts carrier events. Check the webhook signature on the raw request bytes before parsing them.
 
 ```js
 router.post("/webhooks/carrier", express.raw({ type: "application/json" }), async (req, res, next) => {

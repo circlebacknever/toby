@@ -142,7 +142,7 @@ A skill points at the guide by calling it "the operating guide" and never by a f
 
 The first five workflow skills are adapted from Anthropic skills. Toby kept the workflow, rewrote the instructions, and packaged them as `toby-*` names:
 
-- `toby-code-review` - real issues in a diff or PR, each with reproduction steps and one fix, or "No issues found."
+- `toby-code-review` checks whether a change does what it promises and preserves existing behavior. It labels pre-existing issues and puts them under Improvements unless the change was supposed to fix them. That section also covers test gaps, confusing code, reuse and design.
 - `toby-explain` - explain a decision while the work keeps moving.
 - `toby-build` - ship a small change with evidence.
 - `toby-learning` - teach through your own contributions.

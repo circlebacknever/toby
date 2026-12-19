@@ -9,7 +9,7 @@ description: >-
 
 # Toby SWD Extensibility
 
-Open `references/solid.md` before adding a case, step, implementation, interface, parent class, or subclass. Do this even if the switch hasn't changed in years. Open it whenever a plan, review, or user mentions SOLID.
+Open `references/solid.md` before adding a case, step, implementation, interface, parent class, or subclass. Open it whenever a plan, review, or user mentions SOLID.
 
 ## Find the rule
 

@@ -4,25 +4,27 @@ This file covers N+1 queries, bulk writes, indexes, and connection pools. Open i
 
 ## N+1 queries
 
-A loop that reads a lazy relation, which the ORM loads only when code first reads it, runs one query per row. 50 orders with 5 line items each take 351 queries, but the profiler doesn't show a single slow query. Pick the cheapest fix that removes the loop:
+In this example, the ORM fetches orders, then loads line items for each order and a product for each line item. For 50 orders with five line items each, that can mean 301 queries: one for orders, 50 for line items, and 250 for products. Each query can be fast on its own. Pick the cheapest fix that removes the extra queries:
 
-1. Add eager-load hints to the query that loads the parent rows (`joinedload`, `selectinload`, `include`). 351 queries become 3.
+1. Add eager-load hints to the query that loads the parent rows (`joinedload`, `selectinload`, `include`). With batched eager loading, this example can use three queries: one each for orders, line items, and products.
 2. When a view always needs the same fields, add a repository method that returns a flat row type with exactly those fields from one query. A caller can't trigger N+1 on a field that isn't a relation.
 3. Add a separate read table that the write path keeps updated with pre-joined rows only after a measurement shows the joined query is still too slow.
 
 ## Bulk writes
 
-Send a loop of single-row statements as one statement, such as `UPDATE ... WHERE id = ANY(?)` or a multi-row `INSERT`. The bulk write splits its input into batches of about 1,000 rows. Switch to `COPY` (Postgres) or `LOAD DATA INFILE` (MySQL) only after a measurement shows the bulk insert is the bottleneck.
+Send a loop of single-row statements as one statement, such as `UPDATE ... WHERE id = ANY(?)` or a multi-row `INSERT`. Choose the batch size using the database parameter limit and measurements on representative data. Switch to `COPY` (Postgres) or `LOAD DATA INFILE` (MySQL) only after a measurement shows the bulk insert is the bottleneck.
 
 ## Indexes
 
-Choose indexes when you design the table or the query, and check each hot query with `EXPLAIN ANALYZE` before it ships. Build a new index on a table that takes writes with `CREATE INDEX CONCURRENTLY`, in a migration outside a transaction. Run `EXPLAIN ANALYZE` on a write, such as an `UPDATE` or `DELETE`, only between `BEGIN` and `ROLLBACK`, because it executes the statement.
+Start with `EXPLAIN` to inspect the plan without executing the statement. Use `EXPLAIN ANALYZE` on an isolated test database with representative data and a statement timeout. It executes the statement, so check for locks, triggers, or external effects before running it. In a disposable test database, wrap transactional writes in `BEGIN` and `ROLLBACK`. Rollback doesn’t undo external effects or sequence changes.
+
+In PostgreSQL, consider `CREATE INDEX CONCURRENTLY` for a table that takes writes. Run it outside a transaction block and get approval before running the migration.
 
 - Index each foreign key the code looks rows up by.
-- For `WHERE customer_id = ? AND status = ? ORDER BY created_at DESC`, use `(customer_id, status, created_at DESC)`. It also serves queries on its leading columns, but not a query on `status` alone.
+- For `WHERE customer_id = ? AND status = ? ORDER BY created_at DESC`, use `(customer_id, status, created_at DESC)`. It can also serve queries that filter by `customer_id`. Check the plan for queries that filter by `status` alone.
 - When most queries ask for a small subset, such as open orders, use a partial index with a `WHERE` clause.
-- Add no index without a query that uses it, because every index slows every write.
+- Check that the intended query uses the index. Measure what the index costs to maintain during writes.
 
 ## Connections
 
-Hold a connection only for the queries. Open the transaction in a `with` scope, build the view data inside it, and render after it closes. Size the pool and give it a short acquire timeout, as the Bounds section of `toby-swd-hardening` says. Then a request returns "service unavailable" when every pooled connection is in use, and never hangs. When an endpoint still holds connections too long, profile it for lazy loads and slow queries.
+Hold a connection only for the queries. Open the transaction in a `with` scope, build the view data inside it, and render after it closes. Size the pool and give it a short acquire timeout, as the Bounds section of `toby-swd-hardening` says. Handle an acquire timeout at the entry point. For an HTTP request, return the appropriate service error. When an endpoint still holds connections too long, profile it for lazy loads and slow queries.

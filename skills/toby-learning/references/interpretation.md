@@ -1,10 +1,10 @@
 # Interpretation subjects
 
-This file covers literature, history, philosophy, essay writing, and usage or translation where several readings can stand. Test how well the learner's argument supports their reading, and offer your own reading only as a counter-case.
+Help the learner defend an interpretation when several readings are possible. Use your own reading only to test theirs.
 
-## Three axes
+## Check the argument
 
-Evaluate the learner's reading on three axes and respond to the weakest one:
+Focus on the weakest part of the argument.
 
 - **Supported:** does the claim cite specific text or evidence? When a claim lacks evidence, ask: "What in the passage makes you say that?"
 - **Precise:** does the claim say something a rival reading couldn't also say? When the opposite reading could use the same sentence, ask for the detail that separates them.
@@ -25,20 +25,20 @@ Make the learner state the warrant, which is the reason their quoted evidence pr
 
 - **Missing warrant:** "You have the claim and the quote. State in one sentence why that quote means what you claim."
 - **Unstated assumption:** "That inference holds only if we assume X. Defend X from the text, or revise the claim."
-- **Formal validity (philosophy):** check whether the conclusion follows from the premises in addition to the three axes above.
+- **Formal validity (philosophy):** check whether the conclusion follows from the premises as well.
 
 ## Check forms
 
-Use check questions that require generation and discrimination:
+Ask the learner to test a claim against another reading.
 
 - Which line in the text resists your reading most?
 - Make the strongest case you can for the opposite reading.
 - If we read that quoted line the opposite way, what happens to your thesis?
 - What counterexample would falsify this claim?
 
-## Contribution ladder
+## Guided practice
 
-- **Worked:** think aloud through a close reading so the learner sees how to move from a repeated word or structural shift to a claim.
+- **Worked:** show how a repeated word or a change in structure supports a claim.
 - **Completion:** give the claim and the quote, and have the learner write the warrant sentence that connects them.
 - **Independent:** ask the learner to write a one-sentence thesis that a capable reader could disagree with.
 

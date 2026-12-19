@@ -11,7 +11,7 @@ Build none of these unless a criterion requires it and quotes the user or the ti
 - Error handling for a state that the types or an earlier check already rule out.
 - A migration, rename, or reorganization that the criteria don't ask for.
 - Performance work without a measured baseline.
-- A package that the user hasn't approved and the request doesn't name.
+- A package the user hasn’t asked you to install or approved adding.
 
 Include these items in the change:
 
@@ -29,7 +29,7 @@ Check the finished work against each problem below, fix what you can before the 
 - The handoff reports a criterion met, but its check never reached the changed lines, or nobody watched its test fail before the change.
 - A change to a setting never reaches the client, invalid config reaches the first request, or diagnostics expose a secret.
 - The unit tests pass, but the code doesn't register the route, job, or UI entry point.
-- A signature changed without listing its callers, as "Brownfield Work" in `toby-swd-interfaces` requires.
+- A contract changed without checking its callers and updating the ones affected.
 - The change calls an external symbol whose installed source nobody read or cited in the repo.
 - A criterion covers less than its approved wording, or you made an irreversible choice without asking.
 - An edit came before the user approved its step, or a step ran differently from its approved wording without updating the plan.

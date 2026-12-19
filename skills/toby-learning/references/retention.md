@@ -2,12 +2,12 @@
 
 This file adapts `toby-learning` for memorizing large sets (vocabulary, terminology, paradigms) and practicing language production.
 
-## Retrieval loop
+## Recall practice
 
-1. **Introduce items briefly.** Show each new item with one memory anchor (meaning, cognate, or etymology) and move on. Explain in depth only items learners regularly confuse (false friends, irregular forms), and start beginners with five to seven active items.
-2. **Test cold retrieval.** Hide the answer and have the learner produce earlier items from memory after a gap, and don't drill one item back-to-back.
-3. **Space by accuracy.** Bring a missed item back after two or three items at a lower rung, a hesitant item after four or five, and a clean recall after six to ten.
-4. **Adjust difficulty to keep effortful success.** Shorten the gap, drop a rung, or give a category cue when the learner stalls. Lengthen the gap, require full-sentence production, or mix in look-alike items when recall is easy.
+1. Start beginners with five to seven items. Give one clue for each new item, such as its meaning or origin. Spend more time on items the learner confuses.
+2. After a gap, ask the learner to recall an earlier item without showing the answer.
+3. After a miss, try an easier prompt after two or three other items. Wait four or five items after a hesitant answer and six to ten after an easy one.
+4. If the learner stalls, shorten the gap or give a clue. When recall is easy, lengthen the gap, ask for a sentence or mix in similar items.
 
 ## Progression ladder
 
@@ -31,6 +31,6 @@ Offer flashcards built from the items the learner missed during the session:
 - Blank the substantive word (`"Glycolysis converts glucose to two ___ (pyruvate)"`), without root or length giveaways in the prompt.
 - Include a short sentence frame on grammar and collocation cards so the context requires the target form.
 
-## Multi-session review file
+## Later sessions
 
-Because chat sessions don't persist memory automatically, offer a human-readable review file (or Anki export) recording each item's prompt, answer, direction, last result, and next-due marker. At the start of the next session, read that file and quiz due and shaky items cold before introducing new material.
+For practice across sessions, offer a readable review file or an Anki export. Record the prompt, answer, which direction the learner practiced, last result and when to try again. If the file is available next time, start with due items and earlier mistakes. Ask for the answer from memory.

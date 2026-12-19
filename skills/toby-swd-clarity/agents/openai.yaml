@@ -1,4 +1,4 @@
 interface:
   display_name: "Toby SWD Clarity"
-  short_description: "Naming, comments, and readable code"
-  default_prompt: "Use $toby-swd-clarity to review naming, comments, and readability."
+  short_description: "Check names, comments, and control flow"
+  default_prompt: "Use $toby-swd-clarity to check whether the names, comments, and code explain what happens."

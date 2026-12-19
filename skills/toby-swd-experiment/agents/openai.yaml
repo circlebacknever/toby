@@ -1,4 +1,4 @@
 interface:
   display_name: "Toby SWD Experiment"
-  short_description: "Run disposable experiment loops"
-  default_prompt: "Use $toby-swd-experiment to run a fast experiment loop and retire disposable work afterward."
+  short_description: "Try and compare reversible changes"
+  default_prompt: "Use $toby-swd-experiment to compare these options and clean up the temporary changes."

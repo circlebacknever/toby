@@ -1,4 +1,4 @@
 interface:
   display_name: "Toby SWD Campfire"
-  short_description: "Refactor before a change and check the finished diff"
-  default_prompt: "Use $toby-swd-campfire to make this change easy before editing and to check the finished diff's design."
+  short_description: "Simplify code that blocks a change"
+  default_prompt: "Use $toby-swd-campfire to refactor any code that blocks this change and check the finished diff."

@@ -1,6 +1,6 @@
 interface:
   display_name: "Toby Learning"
-  short_description: "Teach any subject by making the learner do the next piece"
-  default_prompt: "Use $toby-learning to teach me as we work through this so the lesson sticks."
+  short_description: "Teach one step at a time with examples and practice"
+  default_prompt: "Use $toby-learning to teach me this one step at a time."
 policy:
   allow_implicit_invocation: false

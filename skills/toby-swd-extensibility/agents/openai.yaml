@@ -1,4 +1,4 @@
 interface:
   display_name: "Toby SWD Extensibility"
-  short_description: "Make the next case cheap to add"
-  default_prompt: "Use $toby-swd-extensibility to decide how new cases plug into existing code."
+  short_description: "Choose how to add a case"
+  default_prompt: "Use $toby-swd-extensibility to add this case and keep shared rules in one place."

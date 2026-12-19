@@ -1,6 +1,6 @@
 # Worked Examples
 
-This file shows worked cases for defining an error out of existence, aggregating error handling, and avoiding over-masking.
+This file shows worked cases for defining normal outcomes, sharing error handlers, and reporting failures callers need to see.
 
 ---
 
@@ -29,7 +29,7 @@ Every caller drops its `try/except` block. In the same way, "throw if slice indi
 
 A web server's route handlers each call `get_param(name)`, which raises when a required parameter is missing. Catching that exception in every route duplicates the same 400 handler dozens of times.
 
-Let `MissingParamError` propagate to one request-dispatch middleware that catches it once and returns `400 Bad Request`. By contrast, when a low-level allocator hits out-of-memory, callers can't recover, so check it inside one allocation wrapper that logs diagnostics and aborts the process.
+Let `MissingParamError` propagate to one request-dispatch middleware that catches it once and returns `400 Bad Request`. If a low-level allocator runs out of memory and callers can’t recover, stop at the allocation wrapper. Log diagnostics if the process can still do so safely.
 
 ---
 

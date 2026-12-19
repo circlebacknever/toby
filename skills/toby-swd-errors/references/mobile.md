@@ -15,7 +15,7 @@ function isTransient(e: unknown): boolean {
 }
 ```
 
-Retry only reads and writes that send an `idempotency key`. Show sustained offline state once as an app-level banner from `useOnlineState()`, and return a typed error from the data hook only when retries fail while online.
+Retry only reads and writes that send an `idempotency key`. Show a sustained outage in one app-level offline banner from `useOnlineState()`. When retries run out while online, return a typed error from the data hook.
 
 ## Native module errors
 

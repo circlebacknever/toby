@@ -1,6 +1,6 @@
 # Design it twice
 
-Open this file when a first interface comment fails the comment test, or when a cross-module or public interface is new or changes what callers rely on.
+Use these steps when the comment test reveals a design problem. Use them too when you can divide the work in different ways across modules. Keep the existing design for a compatible option that leaves callers with the same work and behavior.
 
 ## The loop
 
@@ -26,4 +26,4 @@ If the user rejects all designs, treat their stated reason as a new flaw, write 
 
 ## Asking a reviewer
 
-When a separate review subagent or tool is available, send it the passing signatures, their interface comments, the four comment-test conditions, and the ranking order above, without implementations or your preference. Ask which design it picks, one reason per ranking criterion, and whether any design hides something callers need. Fix any hidden caller need before writing the function body.
+For a second review, share the passing signatures and their interface comments. Include the four comment-test conditions and the ranking order above. Leave out the implementations and your preference. Ask the reviewer to pick a design and give one reason per criterion. Ask whether any design hides information a caller needs. Fix those gaps before writing the function body.

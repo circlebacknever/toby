@@ -1,4 +1,4 @@
 interface:
   display_name: "Toby Voice"
-  short_description: "Rewrite output in Toby voice"
-  default_prompt: "Use $toby-voice to rewrite this in Toby voice and flag any banned phrasing."
+  short_description: "Write clear, direct replies and documents"
+  default_prompt: "Use $toby-voice to rewrite this in plain English and flag any banned phrases."

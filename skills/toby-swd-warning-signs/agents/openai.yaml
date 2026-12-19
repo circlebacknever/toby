@@ -1,4 +1,4 @@
 interface:
   display_name: "Toby SWD Warning Signs"
-  short_description: "Find warning signs in code and the refactorings that remove them"
-  default_prompt: "Use $toby-swd-warning-signs to check this code for warning signs and name the refactoring for each."
+  short_description: "Find code that makes changes harder"
+  default_prompt: "Use $toby-swd-warning-signs to explain which parts of this code make changes harder and how to improve them."

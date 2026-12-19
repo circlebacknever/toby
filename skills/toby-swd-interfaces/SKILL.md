@@ -9,7 +9,7 @@ description: >-
 
 # Toby SWD Interfaces
 
-Write the signature and comment before the function body. A caller should be able to tell what to pass, what changes, what must stay true, and what can fail. Keep the call simple even when the work is complex.
+Before writing a public function, define what callers can rely on in its signature and comment. Skip the comment for a private helper whose behavior is clear from the surrounding code. Callers should be able to tell what to pass, what changes, what must stay true, and what can fail.
 
 Open `references/serialization.md` when a message or parameter object crosses a process, network, native-bridge, or disk boundary.
 
@@ -29,11 +29,11 @@ An interface passes when its comment meets all four conditions:
 - It keeps coordination inside the module where possible. Required ordering, durability, visibility, cancellation, and resource-lifetime guarantees remain explicit.
 - A caller can use it correctly from its declaration and comment. Trace one normal call and a relevant failure to check that claim. Keep the explanation as short as completeness allows.
 
-For a local private helper whose surrounding code makes the contract obvious, run the test mentally and omit the comment. Run the test on every public function, endpoint, RPC, and command or query object.
+Apply the test to every public function, endpoint, RPC, and command or query object. For an obvious private helper, check the same conditions from the surrounding code.
 
 ### Compare designs
 
-For a local interface whose responsibilities stay unchanged, write one design that passes the comment test. Open `references/design-it-twice.md` and `references/general-purpose.md` when the first comment fails, or when a cross-module or public contract is new or changes what callers pass, handle, or rely on. An optional parameter doesn't waive these checks.
+For a local interface whose responsibilities stay unchanged, write one design that passes the comment test. Open `references/design-it-twice.md` and `references/general-purpose.md` if the comment test reveals a design problem. Open them when a new or changed contract across modules leaves you a choice about who does the work. For an optional parameter, check that callers who omit it get the same behavior.
 
 Keep the interface the user or external system requires. One design is enough if it passes the checks and makes each side's job clear. Compare ways to split the work only if the choice still matters. Don't suggest a signature that violates the request.
 
@@ -53,11 +53,11 @@ Decide who supplies clients and clocks, how long they're needed, and which opera
 
 Run the same success and failure tests for every implementation. If a caller has to check which provider it received, move that difference into the provider or split the interface.
 
-Open `toby-swd-twelve-factor`'s `references/config.md` when reading an environment variable or adding deploy config. Update the signature and comment whenever the body does more or less than they state.
+Open `toby-swd-twelve-factor`'s `references/config.md` when reading an environment variable or adding deploy config. Keep the signature and any interface comment accurate when behavior changes.
 
-## Brownfield Work
+## Existing code
 
-Before changing an existing interface, run the comment test on the new signature. List every caller in the repo with what it relies on, and update every caller (or mark it out of scope with approval). Keep backwards compatibility on public, exported, persisted, or cross-service contracts unless the user approves the break.
+Before changing an existing interface, run the comment test on the revised contract. Check every caller in the repo against it, and update the callers whose use must change. Preserve compatibility for callers that can't move with the release. Keep public, exported, persisted, and cross-service contracts compatible unless the user approves the break.
 
 ## Red flags
 
@@ -69,7 +69,7 @@ Fix any match in code this change adds or edits, and list matches in unchanged c
 
 ## References
 
-Open the platform file matching the repo's stack, and a topic file only when relevant:
+Use the reference for the interface you're changing:
 
 - `references/examples.md` shows a rate limiter, a `UserCard`, and a file upload redesigned with the comment test.
 - `references/web.md` covers React, Solid, and Svelte hook return types, component props, and headless hooks.

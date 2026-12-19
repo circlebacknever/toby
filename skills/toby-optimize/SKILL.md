@@ -18,11 +18,11 @@ Make working code faster or lighter, and keep only the changes a measurement sup
 
 ## Steps
 
-1. Record a baseline with one named command after warmup, run multiple trials, and quote the median and p95 (or range).
+1. Record a baseline with one command after warmup. Run multiple trials and report the quantity that matches the target.
 2. Look for a better algorithm, a better data structure, a missing index, or batching before code-level tuning or caching.
 3. Change one thing, then run the same command and the covering tests (or compare the exact output before and after when tests don't exist).
 4. Revert any change whose difference stays within run-to-run noise unless it also simplified the code.
-5. When the code path has a stated latency or memory budget, measure its p95 and p99 under load, because averages hide tail spikes.
+5. For a latency target, measure the requested percentile under the same load before and after the change. For a hard memory limit, record peak memory across each run. For a query target, count queries for the same input.
 6. Stop once the result meets the user's target or budget, or once the bottlenecks that the baseline showed are gone.
 
 For a cache, measure the same mix of reads and writes before and after. Calculate percentiles from all request times together. A hit rate alone can't predict tail latency.
@@ -39,7 +39,7 @@ Report the command and both measurements. Mention gaps that could change the res
 - **Add complexity only on evidence.** Before you measure a slowdown, add performance complexity only when it is small and you hide it behind the module's interface. Treat a stated latency, memory, frame-time, or allocation budget as a required design input from the start.
 - **Redesign the critical path last.** After step 2, write the minimum code the common case needs, route special cases off the top with one check, and keep the special-case path simple.
 
-## Brownfield Work
+## Existing code
 
 Look for existing caches, request batchers and batch jobs before adding one. Report duplicated work at `file:line`. Preserve caller-visible errors, response bodies, logs, metrics, and status codes unless the user approves a behavior change.
 

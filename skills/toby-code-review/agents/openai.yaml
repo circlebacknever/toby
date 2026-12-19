@@ -1,4 +1,4 @@
 interface:
   display_name: "Toby Code Review"
-  short_description: "Real issues in a diff, with steps and one fix"
-  default_prompt: "Use $toby-code-review to check my diff for bugs and design choices that make the next change harder."
+  short_description: "Check behavior first, then suggest improvements"
+  default_prompt: "Use $toby-code-review to check whether this change does what it promises and what it breaks. Put test gaps and design improvements last."

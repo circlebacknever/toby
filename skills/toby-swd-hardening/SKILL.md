@@ -28,13 +28,15 @@ Check added or changed production behavior against the applicable rows, and stat
 
 ## Bounds
 
-Cap every endpoint and consumer input at the boundary (body size, list length, page size, upload size), and reject oversized input with a 4xx status. In scheduled jobs and batch commands, process rows in bounded pages or batches so the job never loads an unbounded table into memory. When building a file or storage path from user input, generate server-side storage keys or verify that the resolved path stays inside the base directory.
+Limit request bodies, lists, pages and uploads at each entry point. Reject oversized inputs with the appropriate HTTP 4xx or RPC client error. For queues, follow the invalid-message policy.
+
+In scheduled jobs and batch commands, read large tables in bounded pages or batches. When building a file or storage path from user input, generate server-side storage keys or verify that the resolved path stays inside the base directory.
 
 Bound every connection pool, worker pool, in-memory cache, and parallel fan-out. Size database pools so `pool_size * processes_per_host * hosts` (doubled during a rolling deploy) stays below the database connection limit. Set a short connection acquire timeout (`pool_timeout=2` in SQLAlchemy, `connectionTimeoutMillis: 2000` in `node-postgres`).
 
 ## Auth
 
-Use the server middleware to authenticate callers and check permissions at every entry point. Limit record lookups to the authenticated account or tenant. Deny the request whenever an auth check fails or throws. Write a test proving the server rejects signed-out requests, and seed two accounts to test that Account A can't read or mutate Account B's record.
+Apply the access policy for each entry point. On protected routes, use server middleware to identify the caller and check permissions. Deny access when a required check fails or throws. Scope tenant record lookups to the caller’s authorized tenant. Test that public routes allow intended anonymous use and protected routes reject signed-out callers. Use two accounts to verify that one can’t read or change the other’s records.
 
 For inbound webhooks, verify the signature on the raw request body with a constant-time comparison. Check the timestamp window before parsing. Limit failed attempts per account and per IP on password, one-time-code, and reset-token endpoints (`references/logins.md`). On unauthenticated endpoints, limit email and SMS sends per IP and per recipient. Apply other rate limits where the repo uses them.
 
@@ -43,7 +45,7 @@ For inbound webhooks, verify the signature on the raw request body with a consta
 Make writes safe to repeat in webhooks, queue consumers, scheduled jobs, money movements, and endpoints whose clients retry automatically:
 
 - For status transitions, update conditionally on the prior status (`WHERE id = $1 AND status = 'open'`) and re-read the row when zero rows change.
-- For inserts, increments, or payments, save the caller's `idempotency key` or webhook event id under a unique constraint in the same transaction. Return the stored result when the key repeats with identical parameters, reject with `422` when parameters differ, and return `409` while the first request is running.
+- For inserts, increments, or payments, save the caller's `idempotency key` or webhook event id under a unique constraint in the same transaction. Return the stored result when the key repeats with identical parameters, reject a repeat with different parameters, and report a conflict while the first request runs. For HTTP, use `422` for different parameters and `409` for an in-progress request.
 - When runs or redeliveries can overlap before an email or external API call, claim the row with an expiring lease (`references/messages.md`). Pass the provider an `idempotency key` when the provider accepts one, and record the completed send afterward.
 - Send the same request or message twice. Check that the effect happened once.
 - Simulate a lost reply after the provider accepts a write. Run the queued retry with the same key and provider. Verify one external effect and the saved receipt. Check that repeated timeouts stop at the limit.

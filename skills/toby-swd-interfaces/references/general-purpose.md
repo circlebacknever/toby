@@ -13,11 +13,11 @@ Cover today's needs plus only the specific changes that the request, a ticket, o
 
 ## One method per caller variation
 
-When each combination of conditions gets its own `find`, handler, or query method, replace them with one method that takes a query object describing the conditions.
+Check whether each combination of conditions has its own `find`, handler, or query method. If the methods run the same search, use one method that takes a query object describing the conditions.
 
 ## One interface type per caller
 
-Let each caller declare a small interface listing only the methods it calls, and let one class or module implement all of them (`references/backend-apis.md` shows a Go example).
+Let each caller declare an interface with the methods it calls. One class or module can implement all of those interfaces. See the Go example in `references/backend-apis.md`.
 
 ## Parameters
 

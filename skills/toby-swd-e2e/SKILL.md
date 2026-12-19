@@ -8,13 +8,13 @@ description: >-
 
 # Toby SWD End-to-End Tests
 
-Test each slice through the same entry point a user or job calls.
+Test through the real entry point the user or job calls.
 
 ## Find the harness
 
 Find the repo's end-to-end setup and add the test in its style. Open `references/harnesses.md` for the files and markers used in each stack.
 
-If the repo lacks a test setup, use the framework's test client. Propose a new setup only for a requested end-to-end test or multiple slices in `toby-build`. If neither applies and you lack a client, run it manually, quote the output, and flag the missing setup. Ask before installing tools or starting servers or containers (`toby-swd-environment`).
+If the repo lacks a test setup, use the framework's test client. Propose a new harness when the requested verification needs one. If a manual check can verify the behavior, use the real entry point, record the output, and flag the missing harness. Ask before installing tools or starting servers or containers (`toby-swd-environment`).
 
 ## Drive the entry point
 
@@ -33,11 +33,11 @@ Use testcontainers or the repo's test compose file for a queue. Check the result
 
 ## Check screens
 
-Render narrow and wide views during the slice. Compare them with any supplied reference. Check keyboard focus, loading, failure, retry, and cancellation. Verify late results stay off screen. Save the evidence. If you can't open the app, mark the screen unverified.
+For layout changes, check narrow and wide views against any supplied reference. For changed interactions, check keyboard focus and the relevant loading, failure, retry, and cancellation states. If a result can arrive after cancellation or navigation, check that it stays off screen. Save the evidence. If you can't open the app, mark the screen unverified.
 
-## Real and fake
+## Test dependencies
 
-Keep everything inside the service boundary real: database, migrations, config loading, routing, and auth middleware. Point the test at an isolated test database, and make custom harnesses refuse any connection URL that isn't a test database.
+Use real routing, auth, configuration and storage where the workflow needs them. Use an isolated test database. Make custom harnesses reject other database URLs.
 
 Replace only the remote service. Stub the outgoing HTTP request, use a local test server, or use the framework's test mail service (`:test` in Rails, `locmem` in Django). Keep internal mocks in unit tests.
 
@@ -45,13 +45,13 @@ For a provider change, follow `toby-swd-testing`'s `references/dependencies.md`.
 
 ## Test data
 
-Create test data through the public API or seed helpers with unique ids. Clean up in a transaction rollback or teardown hook so a failed assertion mid-test doesn't leave rows behind. Wait for an observable condition (a row saved or a selector visible) and never sleep for a fixed duration.
+Create test data through the public API or seed helpers with unique ids. Clean up in a transaction rollback or teardown hook so a failed assertion mid-test doesn't leave rows behind. Wait for a saved row or visible element. Avoid fixed delays.
 
 ## How many
 
-- Write one e2e test per slice for its main path plus one per failure criterion, and leave input-combination edge cases to unit tests.
-- When a feature spans two or more slices, add one whole-feature test in the final slice that runs every slice in order.
+- Check the main outcome and failures that depend on the real entry point. Use focused tests for combinations the entry point doesn’t affect.
+- Test connected steps in the order a user or job runs them. Check independent outcomes through their own entry points.
 
 ## Run it
 
-Run the test before and after the change in the format `toby-swd-testing` gives, and state the CI command that runs it. When a test requires credentials or hardware you don't have, write the test, mark the criterion `unverified`, and give the user the command to run.
+Follow the before-and-after checks in `toby-swd-testing`. State the CI command when the test runs there. When a test requires credentials or hardware you don't have, write the test, mark the criterion `unverified`, and give the user the command to run.

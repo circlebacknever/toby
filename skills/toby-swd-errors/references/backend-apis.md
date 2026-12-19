@@ -4,13 +4,13 @@ This file covers HTTP and gRPC retry rules, deadlines, timeouts, and circuit bre
 
 ## HTTP retries
 
-When step 2 of `toby-swd-errors` calls for a retry, put it in one client wrapper with jittered exponential backoff:
+When the client owns retries, use one wrapper with jittered exponential backoff. Retry only requests that are safe to repeat.
 
 | Status | Handling |
 |---|---|
 | 4xx except 408 and 429 | Surface immediately without retrying. |
 | 408 | Retry on a fresh connection only when the request is safe to repeat. |
-| 429 | Retry at the `Retry-After` time (or with backoff), unless that time exceeds the caller's deadline. |
+| 429 | Retry at the `Retry-After` time (or with backoff), within the caller's deadline. |
 | 5xx except 501, or network timeout | Retry with jittered backoff only when the request is safe to repeat. |
 | 501 | Surface immediately without retrying. |
 

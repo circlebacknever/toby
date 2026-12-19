@@ -1,6 +1,6 @@
 # Safe stop
 
-This file lists the stopping point for each kind of program at step 4 of `toby-swd-errors`.
+This file lists the stopping point for each kind of program when failed work can’t continue safely.
 
 - A pure computation or CLI command logs diagnostics and exits with a non-zero code.
 - A process controlling physical hardware or external transfers brings the system to a defined safe state before exiting.

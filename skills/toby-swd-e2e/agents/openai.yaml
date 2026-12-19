@@ -1,4 +1,4 @@
 interface:
   display_name: "Toby SWD End-to-End Tests"
-  short_description: "Test each slice through its real entry point"
-  default_prompt: "Use $toby-swd-e2e to decide the end-to-end test for a slice."
+  short_description: "Test user workflows through real entry points"
+  default_prompt: "Use $toby-swd-e2e to check this workflow through its real entry point."

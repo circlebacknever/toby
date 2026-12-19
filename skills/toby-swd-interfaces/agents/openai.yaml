@@ -1,4 +1,4 @@
 interface:
   display_name: "Toby SWD Interfaces"
-  short_description: "Design callable contracts first"
-  default_prompt: "Use $toby-swd-interfaces to design a callable contract before code."
+  short_description: "Define what callers can rely on"
+  default_prompt: "Use $toby-swd-interfaces to define what callers can rely on and check which ones need changes."

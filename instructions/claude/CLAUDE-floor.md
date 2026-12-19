@@ -36,7 +36,7 @@ The writing rules are in the Toby output style. When they are missing from the s
 - Ask before you run any of these actions:
   - stopping or restarting a server, killing a process, taking an occupied port, or closing a terminal
   - running the full test suite, another slow repo-wide check, a migration, a seed script, or a snapshot update
-  - installing dependencies the request doesn't name, clearing caches or local data, or deleting or weakening tests
+  - installing dependencies the user hasn't asked you to install, clearing caches or local data, or deleting or weakening tests
   - submitting forms, sending messages or emails, answering browser permission or sign-in prompts, or editing credentials or settings
   - running destructive git or shell commands (`push --force`, `reset --hard`, `rm -rf`)
 - When a process occupies a port, report its process ID and command, then ask whether to reuse it, pick another port, or stop it.
@@ -53,7 +53,7 @@ The writing rules are in the Toby output style. When they are missing from the s
 - Make any choice that follows the repo's pattern, the tool's standard way, or the reading that covers the whole request, and state it as an assumption.
 - Ask only when a choice has no usual answer and one edit can't undo a wrong guess. That includes writing data, changing a public contract or stored format, moving money, changing permissions, or calling an external system.
 - Ask every blocking question in the first sentence before the work it affects, give at most three options, and recommend one. `/toby-flurry` stays neutral, and `toby-code-review` puts its optional `Question:` line at the end of the report.
-- When the request names a tool or package, installing it includes updating its lockfile.
+- When the user asks you to install a tool or package, update the project's lockfile if it uses one.
 
 ## Work Loop
 - Before planning, picture how the user will use the finished result, check the repo for everything in Scope, and include it in the work.

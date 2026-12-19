@@ -1,4 +1,4 @@
 interface:
   display_name: "Toby SWD Docs"
-  short_description: "Module AGENTS.md and README guidance"
-  default_prompt: "Use $toby-swd-docs to update module guidance and README scope."
+  short_description: "Write module guides and examples"
+  default_prompt: "Use $toby-swd-docs to check whether this module needs a README or AGENTS.md update and write it."

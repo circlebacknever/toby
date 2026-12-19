@@ -34,7 +34,7 @@ Use these headings in order, and omit any section that has no facts to state:
 1. **What this is.** One or two sentences on what the module does, plus why it exists when the code or user states that reason.
 2. **Commands.** The narrowest build, test, and lint commands for this module (`pnpm test --filter notify`).
 3. **Constraints.** Business, product, regulatory, or external constraints that force non-obvious code, with the outside reason and the failure each constraint prevents.
-4. **Cross-module decisions.** Decisions that span multiple modules, recorded once here with a pointer comment (`// see "Event ordering" in AGENTS.md`) at each affected call site.
+4. **Cross-module decisions.** Record each decision that spans modules once here. Link to it from a call site only when the caller has an obligation a reader could miss.
 5. **Extension rules.** Where new files go, the conventions to match, and which upstream or downstream modules a change affects.
 
 ### Content
@@ -68,7 +68,7 @@ Check each doc you wrote or touched against these items:
 
 - You created an `AGENTS.md` in a leaf folder.
 - The doc copies implementation mechanics or signatures that belong in docstrings.
-- Call sites repeat a cross-module reason when they should point to `AGENTS.md`.
+- A call site repeats the reason for a shared decision or omits a link a caller needs to follow that decision.
 - A structural or API change left an existing `AGENTS.md` or `README.md` describing the old state. Update the doc or report the stale line at `file:line`.
 - You could delete a line in `AGENTS.md` without causing an agent mistake.
 - A reader can't explain one input, its result, and the reason for a documented constraint after reading the relevant section.

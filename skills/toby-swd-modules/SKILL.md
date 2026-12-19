@@ -25,7 +25,7 @@ Run the checks that apply when you add or move code or change what a module does
 
 ### 1. Group related decisions
 
-Keep the details of a file format, protocol, or pricing rule together. For example, the code that reads and writes a file needs the same format. Splitting by step can force you to change the format twice. Group pieces that share a decision, always run together, or make sense only together. Split code when two teams change it for different reasons.
+Keep the details of a file format, protocol, or pricing rule together. For example, the code that reads and writes a file needs the same format. Splitting by step can force you to change the format twice. Keep one implementation of a shared rule. Separate decisions that change independently when grouping them forces unrelated edits.
 
 ### 2. Find repeated rules
 

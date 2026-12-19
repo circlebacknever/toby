@@ -12,9 +12,9 @@ This file lists the refactorings from Martin Fowler's *Refactoring*, second edit
 
 Inline Function runs these steps in reverse.
 
-**Rename.** Rename Variable, Rename Field, and the simple form of Change Function Declaration work the same way. When every use is in this repo and isn't public, exported, or stored, rename every use in one step with a rename tool or search. Otherwise, use parallel change.
+**Rename.** Rename Variable, Rename Field, and the simple form of Change Function Declaration work the same way. Rename callers together when they can ship in one change and the contract permits it. Use a rename tool or search to check all references, then run the callers’ tests. Use parallel change when consumers need time to move.
 
-**Parallel change.** Use it to change a public, exported, or stored interface, or one with callers in many files.
+**Parallel change.** Use it for a staged migration. Keep the existing contract available while callers move to the new one.
 
 1. Add the new function, field, or format, and make the old one call or read the new one.
 2. Move callers to the new form in small batches.
@@ -66,7 +66,7 @@ A small project can switch its runtime, test runner, or build tool in one step. 
 
 ## The rest of the catalog
 
-Describe each refactoring step in plain words in plans and replies (`inline the one-line wrapper`, `move the tax calculation into Order`), and use the catalog names below only when the user asks for them.
+Describe each step in plain words. Say `inline the one-line wrapper` or `move the tax calculation into Order`. Use catalog names when the user asks for them.
 
 - First set: Extract Variable, Inline Variable, Introduce Parameter Object, Combine Functions into Class, Combine Functions into Transform.
 - Encapsulation: Encapsulate Record, Encapsulate Collection, Replace Temp with Query, Extract Class, Inline Class, Hide Delegate, Remove Middle Man.
@@ -86,7 +86,7 @@ Describe each refactoring step in plain words in plans and replies (`inline the 
 ## Checks that stay
 
 - Remove a try/catch, a guard, or a validation only when you can quote the type, contract, or earlier check that rules out its condition.
-- Keep every check on input from outside the program, such as a request body, a file, or an environment variable, because that input can hold any value.
+- Keep validation for request bodies, files, environment variables, and other external inputs. Check what values the caller can send before removing an internal guard.
 
 ## Not a refactoring
 

@@ -4,7 +4,7 @@ This file covers the measurement to take before adding a cache, what a cache cos
 
 ## Before adding a cache
 
-1. Record the median, p95, and p99 of the hot path.
+1. Record the hot path’s latency for the same workload you’ll use after the change. Report the requested percentile if the user gave one.
 2. Identify which step spends the time: a query, a downstream call, or serialization.
 3. Estimate the hit ratio from the access pattern. Add the cache only when `hit_ratio * time_saved_per_hit > cache_round_trip`, and state both numbers.
 4. Confirm the staleness budget with the user. An account balance needs fresh data, while a product catalog can be minutes old.

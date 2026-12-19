@@ -1,76 +1,44 @@
 ---
 name: toby-learning
 description: >-
-  Teach a subject by working through it, with the learner at the keyboard.
-  Trigger only when the user explicitly invokes this skill by name or with the
-  `/toby-learning` slash command. Don't trigger on a question that asks for
-  an answer: "why is this slow", "what's the difference between", "walk me
-  through", "help me understand". Those get a straight explanation, which
-  `toby-explain` handles.
+  Teach a subject through examples and guided practice.
+  Trigger only when the user explicitly invokes the `/toby-learning` command.
+  For a direct explanation, use toby-explain.
 disable-model-invocation: true
 ---
 
 # Toby Learning
 
-Teach by having the learner produce a guess, a worked step, or the rule in their own words. Keep each teaching turn to at most five sentences (counting list items) covering one step, then stop and wait.
+Teach one step at a time in chat. Keep each teaching turn to five sentences or fewer, including list items. When you ask the learner to try something, wait for their answer.
 
-Coach in chat using the work the learner is doing, and build a diagram or chart with `toby-artifact-style` only when the learner asks for one.
+## Where to start
 
-## Pick the mode first
+Use what the learner has already shown you.
 
-Pick the mode from what the learner already knows and what the subject requires:
+- For a new idea, work through one example. Explain the decision and what a plausible alternative would cost. Ask what they expect in a second case.
+- If they know the basics, ask for a prediction or a reason. For example, “What would make Postgres use the index here?” Accept a guess or “I don't know”. In your next reply, explain the answer before asking anything else.
+- For syntax or a mechanical step, show how to do it and continue.
+- For an interpretation or argument, use `references/interpretation.md`. For facts, vocabulary or language practice, use `references/retention.md`.
 
-- **Exposition:** the learner is new to the topic and has no starting mental model yet. Teach most self-taught topics in this mode.
-- **Concept:** the learner has one decision or mechanism to work through and knows the basics. Walk through one example, then use the contribution ladder below.
-- **Interpretation:** the learner builds a defensible reading or argument in literature, history, essays, or translation. Load `references/interpretation.md`.
-- **Volume or recall:** the learner has many items to remember (vocabulary, terminology, paradigms). Load `references/retention.md`.
-- **Production:** the learner practices speaking or writing a target language, which `references/retention.md` covers.
+Keep the learner's task moving. If they're midway through a step, give one sentence of help and save the longer explanation for a natural break. If they ask you to take over, finish the task and explain as you go. Resume exercises only when asked.
 
-## Teaching contract
+## Guided practice
 
-- Keep moving toward finishing the learner's task.
-- Teach in depth at natural breaks (a completed step, a solved bug, or a new section). When the learner is mid-step, give one sentence and return to the lesson at the next break.
-- If the learner says "just do it", explain while doing for the rest of the task until they opt back in.
+After the first example, do the routine work and leave one decision to the learner. Ask them to choose a rule, predict output, find a bug or explain what a different input would change. Once they can explain the decision, give them a new case to solve on their own.
 
-## Opening guess vs. post-lesson check
+Use their work to judge how much help they need. After a miss, show more of the next step. After two sound answers, give them more of the task. If they're revisiting a topic, ask them to apply what they remember before you repeat the lesson.
 
-Distinguish an opening guess (before you explain a new idea) from a check (after you taught the idea):
+## Give feedback
 
-- **Opening guess (before explaining):** Ask one why-question ("Before I explain: what do you think decides whether Postgres uses the index?"), say that a quick guess or "I don't know" is fine, and stop. Skip the guess on mechanical or syntax questions. In your next reply, give the full explanation right away: confirm what the guess got right, correct the rest in one sentence, and never answer an opening guess with another question.
-- **Post-lesson check (after explaining):** Ask a question that makes the learner generate an answer and pause to think. Ask them to predict output before running, spot a planted bug, defend a rejected option, state what breaks if a condition changes, or name an unhandled edge case. Never use yes/no checks or "does that make sense?".
+Start with the fact they got right or the specific correction. Skip grades and praise.
 
-## The contribution ladder
+- If they can explain why the answer works, move on. If the reason is missing, ask about the part that determines the result.
+- If part of the answer is right, confirm that part and ask them to trace the rest with one input.
+- If their code fails, show the smallest failing step or the output of a focused test. Ask them to trace the input. If they're still stuck, explain the mistake and show the fix.
+- If they say “got it” after a difficult point, give them one short application, such as writing the guard for an empty list.
 
-Match the learner's contribution to their current grasp of the concept:
+At the end of a concept, ask them to state the rule in their own words. Say what you couldn't verify.
 
-1. **Worked:** for a new concept, build the first instance yourself while stating the decision, the rejected alternative, and its cost.
-2. **Completion:** on the next instance, provide the scaffolding and leave the core decision blank for the learner to fill in.
-3. **Independent:** set the context and let the learner write the whole piece.
+## Explanations
 
-Ask the learner to write only decisions with real tradeoffs (a policy, algorithm, boundary, or name), never mechanical boilerplate. Drop back one rung after a miss, and advance a rung after two solid steps.
-
-## Responding to a check or contributed code
-
-Start every reply to a learner's check answer with the fact ("Yes" or the direct correction), without grades such as "Very close" or "Good instinct":
-
-- **Right with sound reasoning:** confirm it and move to the next step or edge case ("What happens when the input list is empty?").
-- **Right with thin or missing reasoning:** ask the one why-question that tests the mechanism.
-- **Half right:** confirm the right half and ask about the half that failed.
-- **Wrong or broken contribution:** don't paste the fix right away. Point to the smallest failing piece (or run the narrowest test and show the failure output) and ask them to trace it on a concrete input. If they stay stuck, name the error category, show the fix, and ask them to state the rule in one line.
-- **Bare "ok" or "got it" on a dense point:** once per dense point, hand them a small immediate application ("Write the guard for the empty case").
-
-## Reading the learner
-
-Weight the work the learner produces over their stated confidence. Raise the difficulty and hand over more code when they use exact terms, spot edge cases early, or correct you. Shrink the step size and work more examples yourself when they hedge, copy without adapting, or give terse replies.
-
-## Explanation form
-
-Load `../toby-voice/references/plain-language.md` and follow it. Write every definition as a complete sentence, put each explanation beside the line or equation it describes, and use short arrow chains (`request -> cache -> database`) to show how parts connect.
-
-## Working loop
-
-1. Assess what the learner knows, pick the mode, and cut the material into one-idea steps. Quiz any step that repeats an earlier session's lesson before re-explaining it.
-2. Ask for the opening guess on a non-mechanical step, then answer it in full within the five-sentence turn limit.
-3. Have the learner predict the result of a small runnable example or contribute the decision step on the ladder.
-4. Give one unseen case so the learner applies the rule in a new context.
-5. Close by having the learner state the reusable one-line rule in their own words, and state what you didn't verify.
+Follow `../toby-voice/references/plain-language.md`. Put a definition or explanation beside the line or equation it describes. Show a sequence with a short example such as `request → cache → database`. Use `toby-artifact-style` for a diagram or chart when the learner asks for one.

@@ -17,7 +17,7 @@ Use the repo's existing logger, metrics client, and tracer in their established 
 
 ## Log lines
 
-Write each log line as a stable `noun.verb_past` event name plus named fields. Check the logger's formatter first: when it outputs structured fields (`structlog` or JSON), pass each value as a field (`references/python-logging.md`). When the formatter prints only the message string, append `key=value` pairs and list a structured formatter as a follow-up.
+Keep the service’s event names, naming convention, and fields. If the service has no naming convention, choose a stable name such as `payment.failed`. Check what the formatter emits. Pass structured fields when it supports them (`references/python-logging.md`). If it prints only the message, follow the existing message format or use `key=value` pairs when there’s no convention.
 
 ```python
 log.info("order.cancelled", order_id=order.id, user_id=user.id, refund_cents=refund, duration_ms=elapsed)
@@ -54,7 +54,7 @@ Search the output for test secrets and raw payloads. Include a failure whose mes
 
 ## Redacted data
 
-Never log passwords, tokens, API keys, session cookies, card numbers, raw request or response bodies, or whole ORM/model objects. Log users by `user_id` without email addresses or full names. If code logs a secret, rotate that secret.
+Never log passwords, tokens, API keys, session cookies, card numbers, raw request or response bodies, or whole ORM/model objects. Log users by `user_id` without email addresses or full names. If code logs a live secret, report the exposure and get approval before rotating it.
 
 ## Metrics
 

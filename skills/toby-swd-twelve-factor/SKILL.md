@@ -9,11 +9,11 @@ description: >-
 
 # Toby SWD Twelve-Factor
 
-Check the diff against each factor it affects. Existing processes and services need the same checks when their state lifetime, dependencies, or behavior changes. Record the applicable constraint and how the change preserves it.
+Check each factor the diff affects, including changes to existing services. Record how the change meets each requirement.
 
 ## Dependencies
 
-Declare every imported package in the manifest and lockfile, and invoke a system binary (such as `ffmpeg`) only when the Dockerfile or buildpack installs it.
+Declare external packages in the project’s dependency manifest. Update its lockfile if it uses one. For a command the app calls, such as `ffmpeg`, check that the target runtime provides it.
 
 ## Config
 
@@ -21,7 +21,7 @@ Ask who changes each value and why. Open `references/config.md` for settings, cr
 
 Read and validate settings once at startup in the config module. Check for stray `os.environ`, `process.env`, or `import.meta.env` reads. Keep environment names out of business rules. Never put secrets in public bundles, errors, logs, or serialized config.
 
-Start the same code with two valid configurations and verify the actual calls. Try an invalid value and check that startup stops before the first request.
+For a changed setting, start the same code with two valid values and verify the effect. For providers, inspect the outgoing call for each configuration. Verify that invalid settings stop startup before the first request.
 
 ## Backing services
 

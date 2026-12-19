@@ -4,11 +4,11 @@ This file gives the rules for splitting, merging, extracting, or inlining functi
 
 ## Merge
 
-Merge two pieces when they share a design decision, when merging removes a duplicated rule, or when the merged interface lets callers skip manual coordination steps. Keep blocks separate when they look alike by coincidence and change for different reasons.
+Merge two pieces when they share a design decision or repeat a rule. Merge them if one interface would save callers from coordinating the steps. Keep blocks separate when they look alike by coincidence and change for different reasons.
 
 ## Split
 
-Split a function or module only when a reader can understand each piece on its own and each piece has a simpler interface than the original. Length alone isn't a reason to split, so keep a long function whole when its steps share local state behind one simple signature.
+Before splitting a function or module, check that a reader can understand each piece on its own. Check that each new interface is simpler than the original. Keep a long function whole when its steps share local state behind one simple signature.
 
 Two splits work well:
 

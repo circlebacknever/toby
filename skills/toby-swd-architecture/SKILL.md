@@ -9,19 +9,18 @@ description: >-
 
 # Toby SWD Architecture
 
-This file defines where each part of a feature goes and what to check in the finished diff.
+Keep business rules in operations that every caller can use.
 
 ## Default structure
 
 Use this structure when a change affects a rule, write, dependency, responsibility, or failure path, including behavior inside existing functions. UI code follows `toby-swd-modules`' `references/web.md`, and libraries accept clients as arguments from the calling app.
 
-Check the nearest sibling feature against the applicable design questions before copying its entry point, rules, and data access. Reuse the parts that pass. A tactical change needs this check too.
+Check the design before reusing another feature's entry point, rules or data access.
 
-- **Entry point.** A route, view, CLI command, queue consumer, or job runs these steps in order:
-  1. Authenticate the caller, check route-level role guards, and parse input into a typed value.
-  2. When the input identifies one record, load it by id scoped to the caller, as `get_object_or_404(Invoice, id=invoice_id, account=request.account)` does.
-  3. Call one operation and format its return value as a response.
-  4. Write the outcome log defined in `toby-swd-observability`, unless middleware already logs it.
+- **Entry point.** Apply the access policy for the entry point, validate its input into a typed value, and call the operation. Protected routes must authenticate callers and enforce route-level roles before running the operation. Honor the access policy for public routes too, including signature checks for signed webhooks.
+  - If a caller can access only its own records, scope any lookup to that caller. For example, use `get_object_or_404(Invoice, id=invoice_id, account=request.account)` on an account-scoped route.
+  - Return the appropriate HTTP response from a route or exit status from a CLI command. Follow the queue's rules for acknowledgement, rejection, and retry in a consumer.
+  - Record the operation's outcome as described in `toby-swd-observability`. Reuse middleware or runner logs when they already report it.
 - **Operation.** A function or model method named for the business action, such as `renew_loan()`. It enforces every business rule, price, limit, state transition, and record-level permission check.
 - **Writes and API calls.** One module writes each table, and one module calls each third-party API and converts the provider's SDK types into the repo's domain types.
 - **Startup wiring.** Startup code builds clients from typed config. Only the startup wiring and the config module read environment variables.
@@ -51,14 +50,14 @@ Check the questions that apply to the finished diff, including changed behavior 
 2. Does code write a table or call an external API that another module manages? Call a function in that module instead.
 3. Does shared code branch on a specific caller or customer id (`if account.id == ACME_ID`)? Move that case to the caller or branch on a capability field.
 4. Does a boolean or enum flag switch a function between two distinct jobs (`save(user, delete=True)`)? Split it into one function per job.
-5. Does the diff compute a value that another function already computes? Call the existing function and cite both lines.
+5. Does another function compute the same value? Check its inputs, errors and side effects. Reuse it when they match and cite both lines.
 6. Would you have to edit two branches to change one rule? Put that rule in one place. If the branches answer different questions, keep them separate and check every case in each (`toby-swd-extensibility`).
 7. Does an operation build a network client or read an environment variable? Move client construction to startup and env reads to the config module.
 8. Does code outside a provider's module use the provider's SDK types? Convert them to domain types inside the provider module.
 9. Does a write depend on a value read from its row when concurrent requests or jobs can race? Use a conditional write or row lock (`toby-swd-hardening`).
 10. Does code hold a database transaction or row lock open across an outbound HTTP, RPC, or queue call? Commit or release the lock before the external call.
-11. Does a loop run a database query or outbound API call once per item? Replace it with one batch read or bulk call before the loop.
-12. Must several callers know the same format, rule, or order of steps? Does a new helper only pass arguments along? Run checks 2 and 8 in `toby-swd-modules`.
+11. Can you batch repeated queries or calls without changing order, failures or side effects? Use a bounded batch when the service supports it.
+12. Must several callers know the same format, rule, or order of steps? Does a new helper only pass arguments along? Use “Find repeated rules” and “Read the call” in `toby-swd-modules`.
 13. Can a caller bypass an invariant, depend on unrelated methods, or misread changed errors, side effects, ordering, or lifetime? Apply `toby-swd-interfaces` and update the contract and affected callers.
 14. Can a changed operation fail without enough emitted context to identify what ran, its outcome, and its cause? Use `toby-swd-observability` and run its diagnostic check. Pure helpers don't need their own outcome logs.
 15. Does the change affect process state, dependencies, config, concurrency, log output, or deploy behavior? Apply the relevant `toby-swd-twelve-factor` and `toby-swd-hardening` checks, even inside an existing process.

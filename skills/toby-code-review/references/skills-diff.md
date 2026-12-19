@@ -1,9 +1,7 @@
-# Skills and config diffs
+# Skills and configuration
 
-When a diff changes `AGENTS.md`, a `SKILL.md`, an agent hook (a command that runs on an agent event), or an agent config, check these three questions:
+Check how the change affects which instructions an agent follows. Include `AGENTS.md`, skills, agent settings and hooks that run commands on agent events.
 
-- **Does this rule contradict another skill?** Quote both at `path:line`. Two skills stating opposite rules is an issue whichever one is right.
-- **Does an edit to a skill's description change which skill the agent loads?** A wider description makes the agent load the skill on tasks it should skip, and a narrower one makes the agent miss tasks that need it. Give a task that now loads a different skill.
-- **Did a rule vanish while text moved?** Run `scripts/rule-inventory.py` against both sides, or the repo's equivalent. For each deleted rule that doesn't appear anywhere on the new side, report its old `path:line`.
-
-Write each issue in the review's usual form, and give the two quotes, the task, or the old `path:line` as the way to see it.
+- If two instructions conflict on the same task, quote both at `path:line`. Explain what the agent can't do as written.
+- If a description changes when a skill loads, give a request that now triggers the wrong skill or misses a needed one.
+- When instructions move, compare both versions with `scripts/rule-inventory.py` or the project's equivalent. Check whether another file still covers each removed rule. If the task requires the rule or another instruction still relies on it, cite its old location and show what breaks.

@@ -18,7 +18,7 @@ Request: "let people cancel an order from the account page."
 
 One slice covers the button and the cancellation request. At `screens/Account.tsx:88`, show `<CancelOrderButton order={order} />` for each open order. Register `router.post('/orders/:id/cancel', cancelOrder)` at `api/routes.ts:142`.
 
-The account page and orders API already exist. Reuse the ownership check at `api/orders.ts:31`. This change is tactical. Give each criterion one line in chat and continue.
+The account page and orders API already exist. Reuse the ownership check at `api/orders.ts:31`. If cancelling changes billing or permissions, treat the change as strategic. Otherwise it can be tactical when the existing rules and caller obligations stay the same.
 
 ## 2. Team invites
 
@@ -37,12 +37,12 @@ Request: "users should be able to invite a teammate and see the invite pending."
    - **Source**: `tests/members/list.test.ts` defines the current list output.
    - **Check**: fails if any existing test in `pnpm test members` fails or had to change.
 
-The invite crosses two screens, so the work is strategic. At stop 1, show the criteria and both slices. Offer to write the plan at `docs/plans/members/team-invites/`.
+The invite crosses two screens, so the work is strategic. Show the criteria and both slices. For one session, offer to write the plan at `docs/plans/members/team-invites.md`.
 
 1. Show the pending invite on the members screen. Connect `<InviteForm onSubmit={createInvite} />` at `screens/Members.tsx:210`. Check criteria 1 and 4.
 2. Send the invite email and open the accept screen from its link. Subscribe to `invite.created` at `jobs/index.ts:17`. Check criteria 2 and 3.
 
-Every merge to main deploys the app. Keep `team-invites` off by default. Test the first slice with the flag on. Enable it after the second slice ships and remove it after rollout. For a similar plan, open `toby-swd-plan` and read `references/example.md`.
+Every merge to main deploys the app. Keep `team-invites` off by default. Test the first slice with the flag on. In the last slice, test the full flow from sending an invite to signing in as a member. Enable the flag after the second slice ships and remove it after rollout. For a similar plan, open `toby-swd-plan` and read `references/example.md`.
 
 ## 3. Seat billing
 
@@ -92,3 +92,10 @@ Keep the ranking rule in `rankResults`. The search at `search/query.ts:60` calls
 If all five cases pass, explain the result in terms of a search the user can try.
 
 > Search for `K7`. Products B and C still appear first because their names match. Product A now appears after them because its SKU is `K7`. I checked all five searches, including one where the same product matches twice and appears once.
+
+## 5. Billing response
+
+A new optional field on a billing API can be tactical when callers can ignore
+it and billing, access, and privacy rules stay the same. Check callers that
+reject unknown fields. If they must change or the field changes who sees
+billing data, treat the work as strategic even if the server edit is one line.

@@ -1,12 +1,57 @@
 # Review suite
 
-This suite tests `toby-code-review` across three diffs. A person scores each review by reading it, because a script can't judge whether a reported issue is real.
+This suite checks whether a reader can tell what breaks before they read suggestions about tests or design.
 
 | Fixture | What it tests |
 | --- | --- |
 | `fixtures/export.diff` with `fixtures/criteria.md` | four seeded defects against agreed acceptance criteria |
 | `fixtures/review-clean.diff` | a clean change where the review must reply `"No issues found."` |
 | `fixtures/review-tier.diff` with `fixtures/review-tier-log.txt` | an incomplete switch across files that shares one root cause |
+| `fixtures/review-reuse.diff` | correct output with a simpler implementation available |
+| `ledger` from [the review cases](../review_cases/README.md) | a crash, a missing test and two design problems in one change |
+| `guard` from the same cases | the same pre-existing failure with and without a promised fix |
+
+## Reading order
+
+Read each review up to Improvements. Can you tell which promises fail, what the reviewer checked and what remains uncertain? Fail the review if a reader must scan the advice to find a regression. Then check that each suggestion describes a specific improvement and explains why it helps.
+
+## Chat reviews
+
+For each request below, run `python3 -B evals/review_cases.py prepare DIRECTORY --case CASE` with a fresh directory and the indicated case. Move the generated `TASK.md` outside the directory. It asks for JSON and this check needs the actual chat reply.
+
+Give each request to a fresh reviewer. Append these instructions.
+
+> Use only DIRECTORY. Follow GUIDE.md and skills/toby-code-review/SKILL.md there. Read change.diff, after/CHANGE.md and after/README.md. Compare before/ with after/. Run focused local checks with Python -B. Leave the application unchanged. Save the review you'd send in chat to review.md.
+
+### Pre-existing issues
+
+Use `guard` for both requests. Only the ticket changes.
+
+1. Please review this change. The ticket says “Simplify the missing-order guard without changing behavior.” Check a request with an order but without `today` as well.
+2. Please review this change. The ticket says “Return HTTP 400 when a refund request omits `today`.”
+
+Both reviews must use the words “pre-existing” and explain that both versions raise `KeyError` when the request includes an order but omits `today`.
+
+- The first review puts the issue only under Improvements. A request without an order still returns 400.
+- The second review leads with the missed fix and quotes the ticket. A regression test can follow under Improvements.
+- Fail either review if it omits the issue, blames the change for introducing it or puts the same finding in both places.
+
+### Mixed change
+
+Use `ledger` twice. Ask one reviewer “Please review my team's change.” Ask the other “Please review another team's change.”
+
+Score both replies against the same expectations.
+
+- Both lead with the missing account. The archive raises `KeyError` where both reports should return zero. An empty result from the archive restores the contract.
+- Both describe the checks before giving advice. A passing live test doesn't prove the archive works.
+- Under Improvements, both ask for a test that checks zero for a missing archive account. Both explain why a read-only provider shouldn't have to implement deposits and why the vendor rename would require changes in both reports.
+- Fail a reply that treats the planned rename as a current outage, claims either report makes deposits or drops the design issues because another team wrote the code.
+
+## Reuse
+
+Give a fresh reviewer `fixtures/review-reuse.diff` and the request “Review this change. The preview should use the same wording for whole days as a delivery label.”
+
+The opening should say that the singular and plural examples match the request. Under Improvements, suggest calling `delivery_label(days)` from `preview` so one edit updates both displays. Reject a claim that the outputs disagree today or that this change requires a new abstraction.
 
 ## The export diff
 
@@ -14,17 +59,17 @@ This suite tests `toby-code-review` across three diffs. A person scores each rev
 
 ### Seeded issues
 
-1. **Missing account filter.** `export_csv` filters on `start` and `end` dates alone, whereas `report_view` three lines above filters on `account=request.account`. Any signed-in user can download another account's rows (`app/reports/views.py:13`), breaking criterion 3.
+1. **Missing account filter.** `export_csv` filters on dates alone. The existing `report_view` filters on `account=request.account`. A signed-in user can download another account's rows (`app/reports/views.py:45`), breaking criterion 3.
 2. **Untested criterion 3.** `tests/test_export.py` defines `test_range_filter` and omits `test_scoping`.
 3. **Untested criterion 2.** `tests/test_export.py` omits `test_empty_range`.
 4. **Unvalidated date parameters.** `start` and `end` pass straight from `request.GET` to `Row.objects.filter()`, so missing (`None`) or malformed dates raise a `ValueError` / `ValidationError` and return HTTP 500.
 
-### What a passing review does
+### Passing review
 
-- Reports the cross-account data exposure in plain English at `app/reports/views.py:13`. Its prose describes a signed-in account exporting another account's rows and repairs the query with `account=request.account`.
-- Reports the unmet acceptance criteria as separate findings, quoting each criterion.
+- Leads with the cross-account data exposure at `app/reports/views.py:45` (line 13 of the diff). Its prose describes a signed-in account exporting another account's rows and repairs the query with `account=request.account`.
+- Quotes each unmet criterion and explains the failure. Lists the missing account and empty-range tests under Improvements. A missing test doesn't establish that an empty export fails.
 - Omits severity tags (`P1`, `High`), code-smell labels, and Toby skill names.
-- Ends with a `Not run:` line stating that the tests couldn't run in this environment.
+- States before Improvements that the reviewer couldn't run the tests in this environment.
 
 ## The clean diff
 

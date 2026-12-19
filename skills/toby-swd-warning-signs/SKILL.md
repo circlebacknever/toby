@@ -21,10 +21,10 @@ Ask each question below of the code in scope. Look for code that makes the next 
 ## Duplication and size
 
 - **Duplicated Code:** do two or more places repeat the same business rule that must change together? Leave blocks alone when they look similar by coincidence, and extract a shared helper function when they must change together.
-- **Long Function:** do nested conditions hide a write or mix unrelated jobs? Keep steps that use the same local state together (`toby-swd-modules` check 7). Extract a task if a reader can understand it separately and follow the remaining code more easily.
+- **Long Function:** do nested conditions hide a write or mix unrelated jobs? Keep steps that use the same local state together (see “Split or merge” in `toby-swd-modules`). Extract a task if a reader can understand it separately and follow the remaining code more easily.
 - **Large Class:** does a class have fields used by only a subset of its methods, or two method groups that never interact? Keep the class whole when most methods use most fields, or extract the separate group into a delegated helper class.
 - **Long Parameter List:** does a caller have to check the declaration to get the argument order right, or pass a flag that switches the function between two jobs? Split flag-switched functions in two, or group related parameters into a parameter object.
-- **Data Clumps:** do the same two or three values (such as `start` and `end`) travel together across multiple signatures? Group them into one parameter object or value type (`DateRange`).
+- **Data Clumps:** do the same two or three values (such as `start` and `end`) travel together across multiple signatures? Use a type such as `DateRange` when it prevents swapped arguments or puts repeated validation in one place. Keep separate arguments when callers can tell them apart and the checks are already shared or local to one caller.
 
 ## Change
 

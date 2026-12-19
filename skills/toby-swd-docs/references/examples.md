@@ -6,7 +6,7 @@ This file shows how to structure a module's `AGENTS.md` and `README.md` and how 
 
 ## 1. Service AGENTS.md
 
-Scope decision: `services/payments/` covers a distinct domain, so it gets one `AGENTS.md` at its root, while `services/payments/util/` does not.
+This repo keeps an `AGENTS.md` at each service root. Put the payments guide in `services/payments/`. Include any rules for `services/payments/util/` in the same guide.
 
 ```markdown
 # Payments
@@ -26,9 +26,9 @@ part of the system that moves funds.
   and passes only tokens to this module.
 
 ## Cross-module decisions
-- "Settlement ordering": the ledger is the source of truth, because processor webhooks arrive
-  out of order. Billing and analytics read the ledger. Affected sites contain
-  `// see "Settlement ordering" in AGENTS.md`.
+- Settlement ordering. Billing and analytics use the ledger for settlement state because
+  processor webhooks can arrive out of order. The billing code that receives both a webhook
+  and a ledger entry links here to explain which state it must use.
 
 ## Extension rules
 - A new payment processor is a new `Gateway` implementation plus a config entry, leaving existing
@@ -90,4 +90,4 @@ Full signatures and error types are in the docstrings in `gateway.py`.
 
 ## 3. Frontend module scope
 
-Scope decision: `features/checkout/` is a feature module and gets one `AGENTS.md` at its root. `features/checkout/components/PriceRow/` holds one component and has no subfolders, so its caller constraints belong in the doc comment on `PriceRowProps`.
+The user asked for an `AGENTS.md` for `features/checkout/`. Put it at the feature root. Document the rules callers of `PriceRow` need on `PriceRowProps`.

@@ -14,107 +14,107 @@ Cut these forms.
 - **Empathy and praise:** `I understand your frustration.`, `That sounds frustrating.`, `I apologize for the confusion.`, `Good catch.`, `Great point.`, `That's a great question.`
 - **Short answers:** no heading, no bold label, and no bullet list for one fact.
 
-## Explainer voice in a reply
+## Opening
 
-> "This guide explains how the retry loop handles failures."
+> "This guide explains how the retry loop handles failures. It retries a failed write twice."
 
-The retry loop drops the last write when the insert runs after the return. `api/sync.ts:88`.
+The loop retries a failed write twice.
 
 ## Missing fact
 
 > "My guess is a stale DNS record on the new host."
 
-I don't have the resolver logs yet, so I can't state the cause. The logs from the failed requests will show which host answered.
+The DNS record may be stale. Check which address the resolver returned for the failed request.
 
-## Mirrored pair
+## Repetition
 
-> "Ten users a day means ten tickets a day."
+> "Ten users a day means ten tickets a day. Each affected user opens one ticket."
 
-Each user who sees the bug opens a ticket, and about ten users see it a day.
+Ten users see the bug each day. Each opens a ticket.
 
 ## Metaphor
 
-> "The config files carry their own defaults, and the map keeps memory."
+> "The config files carry their own defaults, and the map keeps 80 MB of memory."
 
-The config files have their own defaults, and the map uses 80 MB.
+Each config file has its own defaults. The map uses 80 MB.
 
-## Bare that
+## Unclear reference
 
-> "I can't reproduce that."
+> "You reported a crash on startup. I can't reproduce that."
 
-I can't reproduce that crash.
+I can't reproduce the startup crash.
 
 ## Whole reply
 
-> "Great question! Let me look at the retry loop. It's worth noting that the handler returns before the insert, which means the last write is dropped. I've moved the insert above the return and the tests pass. Hope this helps!"
+> "Great question! It's worth noting that the handler returned before the insert, which dropped the last write. I've moved the insert above the return and all 41 tests pass. Hope this helps!"
 
-The retry loop drops the last write. `api/sync.ts:88` returns before the insert runs. I moved the insert above the return, and the tests pass: 41 passed, 0 failed.
+I moved the insert above the return so the handler saves the last write. All 41 tests pass.
 
-## Answer buried in framing
+## Uncertain result
 
 > "Based on the diff, it appears that the handler may have been dropping the last write."
 
-The handler drops the last write. `api/sync.ts:88` returns before the insert runs.
+The diff suggests the handler may drop the last write.
 
-## Contrast and hedge
+## Cause
 
-> "It's not a caching bug, it's a timing issue, and this is really important."
+> "It's not a caching bug, it's a timing issue, and this is really important. The job runs before the row commits."
 
-It's a timing issue. The job runs before the row commits.
+The job runs before the row commits.
 
-## Greeting and announcement
+## Greeting
 
-> "Great question! Here's why the migration is needed: ..."
+> "Great question! Here's why the migration is needed: `Invoice.total()` crashes when `currency` is NULL. The migration fills those values."
 
-The migration adds the `currency` column, and `Invoice.total()` crashes on NULL.
+The migration fills missing `currency` values because `Invoice.total()` crashes on NULL.
 
 ## Passive voice
 
 > "A 409 is returned when the order is already refunded."
 
-The server rejects a second Cancel with a 409, because the order is already refunded.
+The server returns 409 if the order was already refunded.
 
-## Jargon stack
+## Jargon
 
 > "The idempotency key prevents duplicate settlement on retry."
 
-We send Stripe a unique ID for each charge attempt, so a retry with the same ID can't charge the card twice.
+The payment service uses the same key on each retry to prevent a second charge.
 
-## Named for described
+## Vague verb
 
-> "The report named the cause."
+> "The report named the cause of the timeout as a missing index."
 
-The report traced the cause to the missing index.
+The report traced the timeout to a missing index.
 
-## Label instead of an answer
+## Label
 
 > "Short answer: the cache is stale."
 
-The cache is stale. `cache.go:41` never clears it after a price change.
+The cache is stale.
 
 ## Review finding
 
-> "It's worth noting that the new endpoint doesn't validate the date range. This could potentially cause issues if start is greater than end."
+> "It's worth noting that `export_csv` in `app/reports/views.py:41` doesn't validate the date range. If start exceeds end, it returns an empty file. The API requires an error."
 
-`export_csv` accepts `start > end` and returns an empty file instead of an error. `app/reports/views.py:41`.
+`export_csv` returns an empty file for `start > end` (`app/reports/views.py:41`). Reject the invalid range with the error the API requires.
 
 ## README opening
 
-> "This project provides a comprehensive and robust set of utilities that enables developers to seamlessly integrate with the API."
+> "This project provides a comprehensive set of utilities that enables developers to seamlessly send signed requests to the payments API."
 
-This package sends signed requests to the payments API and retries a failed request three times.
+This package sends signed requests to the payments API.
 
 ## Commit message
 
-> "This commit refactors and improves the rate limiting implementation in order to provide a more seamless experience."
+> "This commit improves rate limiting by moving the check from four route handlers into middleware."
 
-Move rate limiting from four route handlers into one middleware. The limit now counts each account across all routes.
+Move the rate limit check from four route handlers into middleware.
 
-## Pedantic caveat
+## Search results
 
 > "The search for `getUser` found 3 call sites, although that only covers the pattern I ran and doesn't rule out dynamic calls."
 
-`getUser` has 3 call sites, and I updated all of them.
+The search found three calls to `getUser`. It could miss dynamic calls.
 
 ## Closing offer
 

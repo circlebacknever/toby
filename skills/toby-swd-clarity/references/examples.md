@@ -26,7 +26,7 @@ The docstring states character units, clamping, the exclusive end, and the empty
 
 ## 2. Distinct names for distinct concepts
 
-When a file-system module uses `block` for both a logical file block and a physical disk block, a caller eventually passes a file block number where a function expects a disk block number. Rename them to `fileBlock` and `diskBlock`, and wrap each in a distinct type so callers can't swap them.
+The file-system module calls both a logical file block and a physical disk block `block`. A caller can pass a file block number where a function expects a disk block number. Use separate `FileBlockNumber` and `DiskBlockNumber` types so the compiler can catch a swap.
 
 ---
 

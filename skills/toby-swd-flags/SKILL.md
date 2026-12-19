@@ -9,7 +9,7 @@ description: >-
 
 # Toby SWD Flags
 
-Add a flag so unfinished or risky code can ship turned off, and plan its removal when you add it.
+Use a flag when unfinished or risky code needs to ship with its behavior disabled. Decide when to remove the flag before you add it.
 
 ## Pick the kind
 
@@ -19,7 +19,7 @@ Add a flag so unfinished or risky code can ship turned off, and plan its removal
 | Kill switch | a risky path or external dependency you may need to disable during an incident | you retire the path |
 | Experiment | comparing two behaviors on production traffic | the team picks the winner |
 
-State the kind in the plan. Enforce permanent access rules on the server through the existing entitlement or plan check. A rollout flag can limit access further. Test that turning it on never grants access to an ineligible account. Remove only the rollout check when the release ends.
+If there's a plan, record the kind there. Enforce permanent access rules on the server through the existing entitlement or plan check. A rollout flag can limit access further. Test that turning it on never grants access to an ineligible account. Remove only the rollout check when the release ends.
 
 ## Flag system
 
@@ -27,7 +27,7 @@ Read the new flag through the repo's existing flags or config module (`toby-swd-
 
 ## Defaults
 
-Set a release flag to `off` by default so the app runs today's code unchanged. Set a kill switch to `on` by default so turning it `off` runs the safe fallback. When the flag service is unreachable, keep the last fetched value and fall back to the default only before the first fetch.
+Name the behavior the flag controls. Set a release flag’s default to the existing path. For a kill switch, specify which value selects the safe fallback. For example, `disable_payments=true` and `payments_enabled=false` both disable payments. State what the app does before the first fetch and when the flag service is unreachable. Reuse the last fetched value only if it’s safe for that operation.
 
 ## One check site
 
@@ -37,9 +37,9 @@ If the UI also needs the flag, return its value in the API response or accept re
 
 ## Tests
 
-1. Run the existing test suite with the flag set to today's path (`off` for a release flag, `on` for a kill switch), and confirm every test passes unchanged.
-2. Flip the flag and rerun the suite: keep each test that fails on intentionally changed behavior as the old-path test, add a copy asserting the new path, and fix any unexpected failure.
-3. Run all tests for the new slice (including its `toby-swd-e2e` test) with the flag on.
+1. Run focused tests for both behaviors using the values that select them. Keep coverage for the existing path and check the changed path through its real entry point when the flag affects the workflow.
+2. Test the default before the first fetch and the configured outage behavior, including a cached value when it can be used.
+3. Ask before running the full suite.
 
 ## Data
 

@@ -1,8 +1,8 @@
 ---
 name: toby-code-review
 description: >-
-  Checks code and plans for bugs. Uses SOLID principles to spot changes
-  that make code harder to extend.
+  Checks whether a change meets its promises and preserves existing behavior.
+  Reports bugs first, then gaps in tests, clarity and design.
   Leaves the code unchanged. Use it when the user asks to review, check, or
   audit a diff, a PR, a commit, a branch, the working tree, a plan, or a spec.
   Use it when the user asks what is wrong with a change. Skip it
@@ -13,52 +13,63 @@ description: >-
 
 # Toby Code Review
 
-Review the change in plain English. Leave the code unchanged. For each issue, show what triggers it, which promise breaks and who it affects. If you find nothing wrong, say so in one sentence.
+Check the change against its promises. Leave the code unchanged.
 
 ## Report
 
-Write each issue as the short comment a co-worker would leave, in Toby's voice:
+Lead with what the change breaks, which security risks it introduces and what it fails to deliver. Say what you checked and what passed. Identify conclusions based on inspection alone. Use `Not run:` for checks you skipped.
+
+For a suspected regression, try the same input in both versions. If you can't tell when the problem began, say so. Report any new harm separately.
+
+Label an existing issue “pre-existing” and put it and its evidence under **Improvements**. If the change was supposed to fix that case, lead with the missed fix. Keep the label and quote the requirement.
+
+Follow the ticket when the PR summary is broader. For example, “handle invalid requests” doesn't specify which fields are required. Keep an old validation bug under Improvements unless the requirement covers that field.
+
+Use **Improvements** for test gaps, confusing code, reuse, simpler designs and extensibility. For a missing test, give the input and expected result. A missing test alone doesn't prove a bug.
+
+Write one short comment per cause, in order of impact. Say where the problem occurs, what triggers it, why it happens and who it affects. Suggest the smallest safe fix.
 
 ```text
-1. Cancelling an order twice refunds the customer twice (orders/cancel.py:42). `cancel()` calls `refund()` without checking the order's current status. Repeating the request creates two rows in `payments`. Reject the second cancellation with 409 when the order is already "refunded".
+Cancelling an order twice refunds the customer twice (orders/cancel.py:42). `cancel()` calls `refund()` without checking the order's status. Reject a second cancellation with 409.
 
-2. The SLA report will count on-hold tickets as closed once "on_hold" ships (reports/sla.py:21). Its list of open states is a private copy. Delete it and import `OPEN_STATES` from tickets/states.py.
+I sent two requests for the same order and found two refunds.
+
+Improvements
+
+Test two cancellations of the same order. Assert that the second returns 409 and the customer gets one refund.
+
+The missing date is pre-existing (receipt.py:21). Both versions omit it on reprints. Use the payment date.
 ```
 
-- Start with what goes wrong and who it hits, at `file:line`, using the code's own identifiers.
-- Explain how the current code causes that result. State the missing check, wrong calculation, changed field, or other causal step in the finding itself. A reproduction and a proposed repair don't replace that explanation.
-- Give the input that fails or the supported change that forces unrelated edits.
-- Give the smallest fix that preserves the contract, in a sentence or a code block of at most five lines.
-- Report one issue per root cause, ordered from most harmful to least, without severity tags.
-- Don't use pattern labels (such as shotgun surgery or SOLID), keep Toby skill names out of the findings, and don't quote the current code back.
+Use `file:line` and the code's identifiers. Keep fixes to one sentence or five lines of code. Skip severity tags, pattern labels, skill names and copied code.
 
-End the report with these optional lines when they apply:
-
-- `Not run:` listing the commands you couldn't run and each issue you found only by reading.
-- At most one `Question:` line when a product decision or unreadable file settles whether an issue is real. Don't ask about a choice that the docstring or PR description states, or a guard that unchanged code relies on.
+If only improvements remain, say you didn't find a regression or missed requirement. If nothing needs attention, say “No issues found.” Omit empty sections. End with one `Question:` only if a product decision or unreadable file determines the answer.
 
 ## What to check
 
-Review the current diff unless the user gives a scope. Read the PR description first, then the changed code, callers, tests and relevant configuration. Trace each cause to a caller and a reachable consequence.
+Use the scope the user gave you. Otherwise review the current diff. Start with the requirements and any PR description.
 
-Try the same input before and after the change. If both versions fail the same way, report it only when the request covers that failure or the user asked to audit existing code.
+For a plan or spec, read the files it cites. Match each promised outcome to a proposed change and a way to verify it. Cite the promise at `path:line` if the plan omits it. Check the proposed design against existing callers.
+
+For code, read the changes, callers, tests and relevant configuration. Trace each suspected failure to a caller that can trigger it.
 
 1. **Bugs.** Wrong output, a crash, an error hidden from a caller that needs it, or a changed contract or format that breaks callers or stored data.
-2. **A bug fix without a regression test.** Check whether any test catches the original failure. Follow the repair checks below.
-3. **Security.** Authentication, authorization, injection, secrets, path traversal, unsafe deserialization, CSRF, SSRF, XSS, and cross-tenant data exposure. State the attacker's request and what it exposes.
-4. **Acceptance criteria.** An unmet criterion from the request, ticket, or plan group. Quote the criterion and give the command or input that fails it.
-5. **Repo rules.** A break of a rule in the project's `AGENTS.md` or contributing guide. Quote the rule at `path:line` and the `file:line` that breaks it.
-6. **An untested entry point.** A new route, job, or consumer that no test calls through its entry point. Deleting a required line in the handler leaves the suite passing.
+2. **Security.** Authentication, authorization, injection, secrets, path traversal, unsafe deserialization, CSRF, SSRF, XSS, and cross-tenant data exposure. State the attacker's request and what it exposes.
+3. **Acceptance criteria.** Quote the unmet requirement and give the failing command or input.
+4. **Tests.** Check the original bug and each new route, job or consumer through its entry point. Report a coverage gap only if you can show a regression the existing assertions miss. Skip lists of untested inputs.
+5. **Repo rules.** Cite the project's rule and the violation at `file:line`. Keep conventions under Improvements unless they block delivery.
 
-When reviewing a plan or spec, read every file in it and report each promised feature that no step builds at `path:line`. Check changed entry points against `../toby-swd-hardening/SKILL.md`. Check `references/skills-diff.md` when the scope includes a skill or agent config.
+Check changed entry points against `../toby-swd-hardening/SKILL.md`. Use `references/skills-diff.md` for skills and agent configuration.
 
 ## Design
 
 Check designs even when tests pass. Use the design questions in `toby-swd-architecture`. Open `../toby-swd-extensibility/references/solid.md` and apply all five SOLID questions to changed code and plans. Include approved designs and copied code.
 
-Follow each decision through its callers, including jobs, previews and early returns. Try one change supported by the request, code or history. Trace it on paper or in a disposable copy. Show which guarantee breaks or which edits must happen together.
+Trace a likely change from the request, code or history through jobs, previews and early returns. Use a disposable copy for edits.
 
-- Where does each caller apply the rule? Check prices, limits, permissions and state changes. Even if two copies agree today, cite both places and show which change requires both edits. You don't need a past incident. Say the callers disagree today only if the same input gives different answers.
+Look for an existing operation that does the same job. Check that it preserves results, errors and side effects. Suggest a simpler path when you can name the steps it removes. For confusing code, show the wrong conclusion a reader could draw.
+
+- Where do callers check prices, limits, permissions or state changes? Cite both copies of a rule and the change that requires both edits. Claim a current disagreement only if the same input gives different answers.
 - What does an early return protect? Keep a check for missing input or the caller's account local. Two branches that use the same field for different decisions can change separately.
 - Does shared code check one customer's ID? Show what happens when that customer loses the capability or another gains it. Use the capability when it determines the behavior.
 - Does a caller write another module's table or parse its format? If three or more functions pass a value through without reading it, find who needs it. Show which edits have to happen together.
@@ -67,27 +78,25 @@ Follow each decision through its callers, including jobs, previews and early ret
 - Which methods does each caller need? If an interface forces a provider to fake a method, try omitting it. Show why the provider can't compile or start without it. Explain how to separate it. Don't assume anyone calls it.
 - Does a helper that sounds like a lookup also write, send or delete something? Follow a failure or retry and show which effect the caller misses or repeats.
 
-**Warning signs**
-
 Open `toby-swd-warning-signs`. Show present harm or a stated change the code makes harder. Describe the repair without naming the smell or refactoring.
 
 ## Production readiness
 
-Check the applicable questions in `references/production.md` whenever the change affects an entry point, job, consumer, outbound call, migration, write, config, failure path, or stored format. Existing functions and unchanged signatures can change those guarantees too.
+Use `references/production.md` for changes to entry points, jobs, consumers, outbound calls, migrations, writes, config, failures or stored formats. Include changes inside existing functions.
 
 ## Review a repair
 
-Run the regression test against the original code in a disposable copy when possible. It should fail on the reported behavior and pass with the repair. A setup error proves nothing. Leave the reviewed files alone.
+When possible, run the regression test in a disposable copy. Check that the original code fails on the reported bug and the repair passes. A setup error proves nothing.
 
-Read the repair as a new change. Check nearby callers and try a failure after the first write or external call. Inspect the result, saved state and emitted errors. Report new damage separately from any part of the original bug that remains.
+Check nearby callers. Try a failure after the first write or external call. Inspect the result, saved state and emitted errors.
 
-## Prove each issue
+## Verify code
 
-- Run the focused tests for the changed files, and ask before running broader checks.
-- Test changed arithmetic and conditions with negative, zero, empty, and boundary values.
-- Assume the code is right and search for a validation, type, framework check, or middleware guard that blocks the failure. Drop the issue unless you can explain why that guard misses. When possible, spawn a subagent per candidate issue to search for the guard.
+- Run focused tests. Ask before broader checks.
+- Test changed calculations and conditions at their limits. Try negative, zero or empty inputs where callers can supply them.
+- Look for validation, types, framework checks or middleware that prevent the failure. Ask a subagent to check each suspected bug when possible. Report it only if you can explain why the checks miss it.
 - Exercise the real entry point when available. For retries, concurrency, persistence, and diagnostics, inspect the resulting state or emitted output. A passing happy-path test doesn't establish those properties.
-- Claim only what your reproduction steps cause, and claim data loss only when the steps delete, overwrite, or corrupt stored data.
+- Claim data loss only if you reproduce deletion, overwriting or corruption of stored data.
 - Confirm the proposed repair preserves caller obligations, persisted formats, and necessary error information. Use verified line numbers in the reviewed version.
 
 ## Don't report
@@ -97,13 +106,12 @@ Read the repair as a new change. Check nearby callers and try a failure after th
 - An unrecoverable error that the code rightly lets crash.
 - A missing rate limit or audit log without a reachable failure or a requirement in `references/production.md`.
 - Environment variables and CLI flags as attacker-controlled input for injection, unless a request or untrusted file sets them. Still report missing startup validation on required config or secrets exposed in a client bundle.
-- Anything hedged with "consider" or "might".
+- Speculation without a concrete trigger or consequence.
 
 ## Choosing the fix
 
-When the fix is unclear, open `../<skill>/SKILL.md`:
+If the repair is unclear, open the relevant guide at `../<skill>/SKILL.md`.
 
-- `toby-swd-architecture` for boundaries, special cases, and duplicated rules
 - `toby-swd-modules` when two modules share one format or pass parameters through intermediate functions
 - `toby-swd-extensibility` for switches, interfaces and subclasses
 - `toby-swd-warning-signs` for code smells and their refactorings

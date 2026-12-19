@@ -11,7 +11,7 @@ description: >-
 
 # Toby SWD Testing
 
-Tests check the behavior callers rely on through the public interface. Edit an existing test only when the required behavior changes, because a test that breaks during a refactor is checking internals. Assert call order only when that order is part of the contract.
+Test what callers rely on through the public interface. Before editing a failing test or the code, find out which is wrong. Preserve coverage when repairing a test. Assert call order only when callers rely on it.
 
 When a behavior is hard to test, extract a smaller module with a real interface and test through it. Never expose private internals only for a test.
 
@@ -25,7 +25,7 @@ Name each test for the behavior it checks (`rejects an expired token`), and neve
 
 ## Assertions
 
-An assertion fails when the behavior under test changes, and never on a timestamp, field order, formatting, or a new optional field.
+Assert time, field order, formatting, and optional fields when callers rely on them. Use a fixed clock to test expiry.
 
 - Assert the specific value or field that proves the behavior happened, or assert an inexact output within a justified tolerance.
 - Use subset matching when only a few fields matter. Use full equality or a snapshot only when the whole structure is the contract (such as a schema or wire format).
@@ -35,11 +35,11 @@ An assertion fails when the behavior under test changes, and never on a timestam
 
 Cover the success path, each documented failure mode, and the boundary conditions, then stop. Keep one behavior per test, with as many assertions as that behavior needs. Default to concrete example inputs, and add a property test when checking a round trip or an invariant across inputs.
 
-For a migration that alters or backfills an existing table, seed pre-migration rows (including nulls and boundary values). Run the migration and assert the migrated rows. Check that a test drives each new entry point (route, CLI command, screen, consumer, or job), and open `toby-swd-e2e` when none does.
+For a migration that alters or backfills an existing table, use an isolated test database with pre-migration rows, including nulls and boundary values. Get approval before running the migration. Run it and assert the migrated rows. Check that a test drives each new entry point (route, CLI command, screen, consumer, or job), and open `toby-swd-e2e` when none does.
 
 ## Independence
 
-Each test shares no mutable state with other tests and passes in any order. Control time and I/O, seed randomness, and test date or expiration rules with a fixed clock across non-UTC timezones and boundary dates.
+Isolate mutable test data so tests pass in any order. Control time and I/O, seed randomness, and test date or expiration rules with a fixed clock across non-UTC timezones and boundary dates.
 
 ## Test-first
 
@@ -52,9 +52,9 @@ Skip the initial test for docs or formatting, or while the design is open. You c
 
 ## Prove a change
 
-For each criterion, run the same focused command before and after the change. Keep both outputs. Quote them when the user asks or a result surprises you.
+Run the same focused check before and after each change. Save both outputs. Quote unexpected results or any the user requests.
 
-For a repair, run the test against the original defect. For a feature, run it before adding the behavior. Check that the expected assertion fails for the right reason. A missing dependency or setup error leaves the check blocked. Run the same test on the changed code and watch it pass.
+For a fix or feature, verify that the original code fails the intended assertion. A missing dependency or setup error blocks the check. Watch the same test pass after the change.
 
 If the edit came first, put the test in a disposable copy of the original code. Preserve the user's other changes. If you can't reproduce the original failure, say which part remains unverified.
 
@@ -62,7 +62,7 @@ If the edit came first, put the test in a disposable copy of the original code. 
     before  test_cancel_rejects_shipped  FAIL  expected 409, got 200
     after   test_cancel_rejects_shipped  PASS
 
-For behavior that must stay the same, require both runs to pass. Check nearby callers separately. A test for the original defect can pass while a repair breaks another caller. If you ran only the second check, mark the criterion unmet.
+For unchanged behavior, both runs must pass. Check nearby callers too. If you ran only the second check, mark the criterion unmet.
 
 ## Test doubles
 
@@ -72,7 +72,7 @@ Pick the first dependency option below that runs fast and deterministically:
 2. **Fake** (a lightweight in-memory implementation with real behavior) when the real dependency is external or slow.
 3. **Mock** only at the boundary of an external system (third-party API, payment processor, email, message bus) or to control time, randomness, and faults. Validate HTTP stubs against the provider's schema or recorded fixtures.
 
-Assert the resulting state (`order is paid`) or the external boundary payload, and never assert internal call logs. Open `references/dependencies.md` before mocking a third-party provider or swapping a database engine.
+Assert the resulting state (`order is paid`) or the external boundary payload. Check call count when it proves a contract, such as charging once. Open `references/dependencies.md` before mocking a third-party provider or swapping a database engine.
 
 ## Existing tests
 

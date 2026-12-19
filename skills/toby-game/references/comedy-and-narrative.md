@@ -1,6 +1,6 @@
 # Comedy and narrative
 
-In-game text (cards, news tickers, upgrade labels, and end screens) uses the wider comedy register: dry, specific satire aimed at broken systems and bureaucratic procedures, and never at the player. Every line must reflect a real state change or mechanic in the game.
+Tie each card, ticker item, upgrade label or ending to a game event or mechanic. For satire, aim the joke at the system or procedure. Spare the player.
 
 ## Reversals and targets
 
@@ -15,4 +15,4 @@ In-game text (cards, news tickers, upgrade labels, and end screens) uses the wid
 
 ## The dread register
 
-In the dread register, keep the bureaucratic reversal structure while removing the punchline (`"The building is fully evacuated. Occupancy: 1,204. Last updated three minutes ago."`). When the narrative turns, stop idle motion and ambient audio, let unlabeled red markers appear where the player didn't act, and end with an ungraded verdict.
+In the dread register, keep the bureaucratic reversal structure while removing the punchline (`"The building is fully evacuated. Occupancy: 1,204. Last updated three minutes ago."`). When the story turns, stop idle motion and ambient audio. Use unlabeled red markers where the player didn't act. End with an ungraded verdict.

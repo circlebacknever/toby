@@ -1,19 +1,22 @@
 # Calibration and testing
 
-Verify game syntax, invariants, and difficulty balance with automated scripts before calling a build finished.
+Check the script and simulation in every build. Test win rates only when players can win or lose.
 
-## Mechanical and invariant checks
+## Simulation checks
 
-1. Wrap the pure simulation logic (`G`, `reset`, `step`, seeded RNG) between clear markers so a Node test script can import and run it ten thousand times without a browser.
-2. Run `node <this skill's folder>/scripts/check-single-html.mjs <file>` after each edit to syntax-check the inline script and confirm every `getElementById`/`$()` call matches an HTML id.
-3. Assert invariants across long runs: every position, velocity, and score satisfies `Number.isFinite`, conserved quantities stay bounded, and single-step balance deltas match the formula. Remove overlay buttons as soon as their game phase ends.
+1. Mark the start and end of the simulation code (`G`, `reset`, `step` and the seeded random generator). Run it 10,000 times in Node without a browser.
+2. After each edit, run `node <this skill's folder>/scripts/check-single-html.mjs <file>`. It checks inline syntax, pinned imports and literal element IDs. Check computed IDs in the browser.
+3. Use `Number.isFinite` on positions, velocities and scores. Check quantities that should stay constant and compare each change in balance with the formula.
+4. If the game has phases, check that obsolete controls disappear at each transition. Exercise every ending statistic and reach the final step of each storyline.
 
-## Bot calibration bands
+For an open-ended simulation, find the range of settings where the system stays active and the intended behavior appears. For a simulation without controls, check the progression from its starting state.
 
-Run three automated test bots across multiple batches of at least 150 runs each, printing per-round and total win rates:
+## Win rates
+
+For games with a win condition, run each bot in several batches of at least 150 games. Report win rates per round and for the full game.
 
 - **Random bot:** finishes near 0% win rate.
 - **Human-grade bot** (with realistic reaction delay and release jitter): finishes inside the target band (typically 10–20%).
 - **Superhuman bot:** finishes well above the human band.
 
-When the random and human-grade bots score nearly the same, the game lacks a skill curve, so fix the gameplay structure (`references/gameplay.md`) before tuning numbers. For a pure sandbox toy, verify the parameter range where the simulation stays active and shows its surprising behavior. Also confirm that play increments every ending stat counter and can reach the final step of every storyline.
+If random and human play give similar results, check whether the player's choices affect the outcome. Fix the gameplay first (`references/gameplay.md`), then tune the numbers.

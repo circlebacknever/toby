@@ -10,7 +10,7 @@ GET /api/users?filter=<url-encoded JSON>&page_token=...&page_size=50
 
 > Lists users matching the filter, which combines optional fields with AND. Each response returns an opaque token for the next page. The default page size is 50, up to a maximum of 200. An expired page token returns a distinct status that tells the caller to restart paging.
 
-The filter schema defines each field and versions independently of the endpoint, while the opaque page token lets the server change its paging strategy without breaking clients. When the filter can exceed URL length limits, accept the same filter object in `POST /api/users/search` (noting that CDNs and browsers don't cache `POST` responses).
+The filter schema defines each field and can evolve independently of the endpoint. An opaque token lets the server change its paging strategy without exposing it to clients. Preserve any tokens that the server still accepts. If the filter can exceed URL length limits, accept the same object in `POST /api/users/search`. Check the cache behavior before relying on a browser or CDN to cache that response.
 
 ## Command and result objects
 
@@ -49,7 +49,7 @@ type userDirectory interface {
 }
 ```
 
-When each consumer declares a small interface with only the method it calls, one `users.Service` struct can satisfy every consumer without forcing any caller to depend on unrelated methods.
+Each consumer declares an interface with the methods it calls. One `users.Service` can satisfy all those interfaces. Each consumer depends only on the methods it uses.
 
 ## gRPC messages
 

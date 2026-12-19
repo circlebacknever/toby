@@ -57,4 +57,4 @@ Run the same request with each provider and a different timeout. Inspect the out
 - Validate `VITE_*`, `NEXT_PUBLIC_*`, and `EXPO_PUBLIC_*` variables in one config module. Run the same schema in `vite.config.ts`, `next.config.js`, or `app.config.ts` so missing variables fail the build.
 - Next.js and Expo replace client env vars only when you write the full property name (`process.env.EXPO_PUBLIC_API_URL`), so pass each variable explicitly to the validator.
 - Every `VITE_*`, `NEXT_PUBLIC_*`, and `EXPO_PUBLIC_*` value ships in the public bundle, so keep secrets on the server.
-- Treat remote feature flags as a separate module (`toby-swd-flags`) that caches the last fetched values.
+- Use the project’s flag module for remote flags. Follow `toby-swd-flags` to decide when it’s safe to use a cached value.

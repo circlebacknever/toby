@@ -13,8 +13,6 @@ description: >-
 
 Answer first. Explain what happens and why with a concrete example. Stop when the question is answered.
 
-Apply the deletion test to repetition and filler, and leave the jokes alone.
-
 ## How to explain
 
 - Don't restate the question or open with `Let me explain` or a sentence about what the answer covers.
@@ -40,7 +38,8 @@ Open the matching skill by path and answer with the code in front of you:
 - Logs and metrics: `toby-swd-observability`
 - Timeouts, retries, deploys: `toby-swd-hardening`
 - Config, secrets, processes: `toby-swd-twelve-factor`
-- Caching and speed: `toby-optimize`
+
+For a speed question, read the relevant reference in `../toby-optimize/references/`. Use it to explain the cause. Leave the code unchanged unless the user asks for a performance change.
 
 ## References
 

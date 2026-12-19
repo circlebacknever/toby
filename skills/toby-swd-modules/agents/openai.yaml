@@ -1,4 +1,4 @@
 interface:
   display_name: "Toby SWD Modules"
-  short_description: "Place code behind deep boundaries"
-  default_prompt: "Use $toby-swd-modules to choose where code and knowledge belong."
+  short_description: "Decide what each module handles"
+  default_prompt: "Use $toby-swd-modules to decide which module should enforce each rule."

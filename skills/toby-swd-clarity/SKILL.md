@@ -12,19 +12,19 @@ Read the name, types, and comment before the body. Can a caller tell what to pas
 
 ## Follow the code
 
-Trace one valid input and one rejection through the body. Find the first write or external call. Predict what remains if the next step fails or the user cancels. Check the prediction against a test or trace.
+Trace a valid input through the function. If it can reject an input, trace that case too. If it writes data or calls a service, predict what remains after a failure or cancellation. Check the prediction against a test or trace.
 
 If a name suggests a read but the function writes, rename it. If a condition hides a write, give the write its own line. Use early returns to flatten nested checks. Preserve the order of checks, writes, and cleanup.
 
 ## Naming
 
-Pick each name so a reader who sees only the identifier guesses what the variable holds or what the function does. Make names more specific as their scope widens: `i` fits a three-line loop, while fields, parameters, and exports need exact names. Avoid overly narrow names (such as `selection` on a function that accepts any text range). Use `data`, `value`, `result`, `status`, `flag`, or `count` only in tiny scopes where the meaning is obvious.
+Choose names that tell the reader what a value means or what a function does. A name like `i` fits a three-line loop. Use more specific names for fields, parameters and exports. Avoid overly narrow names (such as `selection` on a function that accepts any text range). Use `data`, `value`, `result`, `status`, `flag`, or `count` only in tiny scopes where the meaning is obvious.
 
-Give each name one meaning, and pair related variables with a shared root and prefix (`srcBlock` and `dstBlock`). When a function or variable needs a long, awkward name, split its two jobs apart. Keep a calculation together when one name explains the result.
+Give each name one meaning. Use the same noun for related values and distinguish their roles, as in `sourceBlock` and `destinationBlock`. Split a function when it does two independent jobs. Keep a calculation together when one name explains the result.
 
 ## Consistency
 
-Do similar things the same way, and dissimilar things differently. Match the file and repo's conventions for naming, structure, error handling, and test layout, and reuse the existing term for each domain concept.
+Match the file and repo's conventions for naming, structure, error handling, and test layout, and reuse the existing term for each domain concept.
 
 Change an existing convention only when new evidence justifies converting every call site in the same diff. When one concept has multiple names across the repo, list the repo-wide rename as a follow-up and don't add another local name.
 

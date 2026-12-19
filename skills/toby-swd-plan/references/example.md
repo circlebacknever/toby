@@ -67,14 +67,14 @@ exceed 1% for 10 minutes. Owner: Sam, removal after 100% rollout by 2026-12-01.
 ## Groups
 | File | Slice | Criteria | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| 01-invite-shows-up-as-pending.md | invite shows up as pending | 1, 4 | — | done |
+| 01-invite-shows-up-as-pending.md | invite shows up as pending | 1, 4 | None | done |
 | 02-invite-email-opens-accept-screen.md | the invite email opens the accept screen | 2, 3 | 01 | not started |
 ```
 
 ## 01-invite-shows-up-as-pending.md
 
 ```markdown
-# Group 1
+# Invite shows up as pending
 
 Slice: `invite shows up as pending`. This group meets criteria 1 and 4.
 Rollback: drop the `invites` table with `0043_invites_down.sql` and turn off
@@ -117,3 +117,12 @@ Rollback: drop the `invites` table with `0043_invites_down.sql` and turn off
 Stop here. Before group 2 starts, confirm whether a Pending row also displays
 the inviter and expiration timestamp.
 ```
+
+## Final group check
+
+In the second group, run
+`pnpm e2e invites.spec.ts -g "invite, accept, sign in"` with the flag on.
+The test follows the user's order. It submits the invite on the members
+screen, checks the Pending list, opens the email link, accepts the invite,
+and signs in as the new member. The check fails if any step fails or if the
+new member can't open the members screen.

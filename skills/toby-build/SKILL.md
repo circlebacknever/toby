@@ -17,24 +17,24 @@ description: >-
 
 # Toby Build
 
-When the repo already does what the user asked, say so at file:line and stop.
+If the repo already does what the user asked, show the evidence at `file:line` and stop.
 
 To open a skill, read `../<name>/SKILL.md` relative to this skill's folder. Open `toby-swd-environment` before any state-changing, runtime-affecting, destructive, or full-repo command, or during user-led verification. When the work needs a value that only a trial run can settle, such as a batch size, open `toby-swd-experiment` for that value.
 
-## 1. Size the work
+## 1. Check risk
 
 State `Mode: durable implementation (tactical)` or `Mode: durable implementation (strategic)` in one line. The work is strategic, and needs a written plan, when it touches any of these:
 
 - a new module, boundary, or subsystem without a similar one in the repo
-- an API called outside this deploy, an event, or a stored format
-- a migration, unless it only adds a table or a nullable/defaulted column
-- a new or changed rule for auth, permissions, billing, money, or privacy
+- a new external API, event, or stored format, or a change that affects how producers or consumers use one
+- a migration that changes how existing data is read or written, or requires a staged deployment
+- a change to compatibility, auth, permissions, billing, money, or privacy rules
 - a behavior that three or more call sites depend on
 - a UI workflow across multiple screens, or work spanning multiple sessions
 
-Adding an optional parameter with a default, adding a response field, or reusing an existing check stays tactical. Removing, renaming, or retyping a field, or changing what callers must handle, is strategic. When a strategic trigger turns up mid-build, switch to strategic, say so, and open `references/strategic.md`.
+Check risk before edit size. A defaulted parameter, extra response field, new table or nullable or defaulted column can be tactical if callers can ignore the addition. Check strict decoders. Any strategic condition above takes priority, even if you discover it during implementation.
 
-Tactical work is one slice, with its criteria and design in chat. For strategic work, open `references/strategic.md`.
+For strategic work, say why and open `references/strategic.md`. Otherwise use one tactical slice and describe its criteria and design in chat.
 
 ## 2. Read the code
 
@@ -50,7 +50,7 @@ Cite `path:line` for each claim about how the code behaves, or mark it as an ass
 
 Take the reading that covers the whole request and solves the user's problem. Open `references/ambiguity.md` only when two readings fit the words and neither has a usual answer under the operating guide's Decisions section.
 
-## 4. Cut slices and stop
+## 4. Group the work
 
 For strategic work, open `toby-swd-plan` before naming the slices. Ship a slice only when:
 
@@ -58,15 +58,15 @@ For strategic work, open `toby-swd-plan` before naming the slices. Ship a slice 
 - It is complete on its own, or you hide it behind an off-by-default flag (`toby-swd-flags`).
 - A user or caller reaches it from outside its module, at a cited `path:line` such as a registered route or render site.
 
-At stop 1 of strategic work, show the criteria under `What done means for [task]`, the slice names, and the plan's path. Offer to write the plan there and wait for approval. Tactical work states each criterion on one line in chat and continues in the same reply.
+For strategic work, show the criteria, slice names, and plan path. If the user hasn’t asked for a plan, offer to write one and wait for approval. For tactical work, give each criterion one line in chat and continue.
 
 ## 5. Design
 
-Follow `toby-swd-strategy` even for a change inside one function. Before you reuse a nearby design, check where the rule runs, what callers must do, and what happens on failure. If it fits, keep the comparison short. Cite the example and explain any part you won't copy.
+Check where the rule runs, what callers must do, and what happens on failure. Open `toby-swd-strategy` if the change affects a boundary, a shared rule, a caller obligation, or failure handling. Cite the existing design you reuse and why it fits.
 
 Open `toby-swd-architecture` when the change affects a business rule, state, a dependency, or an entry point, including existing code. Record the design decisions and applicable checks so you can compare them with the finished diff.
 
-Open `toby-swd-campfire` and run its "Before the first edit" check. Then open each skill whose condition holds:
+Run the “Before the first edit” check in `toby-swd-campfire` once per slice. Open the relevant guides below.
 
 - Open `toby-swd-modules` when you change what a module does, which details it hides, what it depends on, or how callers use it.
 - Open `toby-swd-interfaces` when you change a signature or what callers can expect. Include side effects, order, errors, and when resources close.
@@ -77,13 +77,13 @@ Open `toby-swd-campfire` and run its "Before the first edit" check. Then open ea
 - Open `toby-swd-twelve-factor` when the change affects dependencies, config, secrets, service connections, process state, startup, shutdown, concurrency, or log destinations.
 - Open `toby-swd-clarity` when the change affects names, types, comments, or control flow a reader could misread.
 
-Before editing, say which function applies each rule, why you chose it, and what changes for callers. Include any refactor and any alternative that would affect the user's choice. For code that runs in production, explain how to diagnose a repeat failure with the tools already in use.
+Before editing, say which function applies each rule, why you chose it, and what changes for callers. Include any refactor and any alternative that would affect the user's choice. For production code, explain how to diagnose a repeat failure with existing tools.
 
-Check the installed source for any library behavior you rely on. Mark anything you couldn't verify as an assumption. Read "Don't build" in `references/checks.md` before writing the plan or the first edit.
+Read “Don't build” in `references/checks.md` before writing a plan or editing code. Verify library behavior in the installed source or mark it as an assumption.
 
-## 6. Write the plan and stop
+## 6. Plan approval
 
-For strategic work, write the plan and stop for approval at stop 2 before the first edit.
+For strategic work, write the plan after the user asks for it or accepts your offer. Wait for the user to approve the plan before editing code.
 
 ## 7. Build one slice at a time
 
@@ -96,7 +96,7 @@ Open `toby-swd-testing` before the first edit.
 
 ## 8. Prove the slice
 
-Run each criterion's check before and after the change in the form `toby-swd-testing` gives. Run the change the way a user would, or open `toby-swd-e2e` and run the entry-point test. Then run "After the tests pass" in `toby-swd-campfire`.
+Follow the before-and-after checks in `toby-swd-testing`. Run the change the way a user would, or open `toby-swd-e2e` and run the entry-point test. Run the “After the tests pass” check in `toby-swd-campfire` once per slice.
 
 For changed operational paths, run the diagnostic check in `toby-swd-observability`. Trigger a representative failure and inspect the actual emitted output. Record what identifies the operation, affected record or request, outcome, and cause, and check that sensitive data stays out.
 
@@ -104,7 +104,7 @@ For changed operational paths, run the diagnostic check in `toby-swd-observabili
 
 Compare the diff with the design and checks from step 5. Check the red flags in `references/checks.md`. If you changed what a module does or what callers can expect, revisit the relevant skill. Run the design and diagnostic checks even when the tests pass.
 
-Check your own changes before handoff. Keep these questions internal.
+Ask yourself these questions.
 
 - If you change one rule, which callers need another edit? Check early returns too. Keep local input checks where they apply.
 - Can an operator change a deployment setting without editing code? Can callers use each implementation with the same inputs and handle its errors?

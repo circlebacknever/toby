@@ -39,7 +39,7 @@ For a tool switch, make the new tool handle every job the old tool did using its
 
 1. **Target.** State the target design in one or two sentences with the change it makes cheaper. Open `toby-swd-warning-signs` to check the touched code, and for strategic work open `toby-swd-strategy`.
 2. **Tests.** Run the covering tests and confirm they pass. When a behavior the refactor touches lacks a test, write a test that locks in what the code returns today (`toby-swd-testing`), or list each unchecked behavior if the user declines tests.
-3. **Sequence.** Open `references/catalog.md` and list the sequence of steps in plain words. Tactical work lists the sequence in chat, and strategic work offers to write a plan file using `toby-swd-plan` before the first edit. For public, exported, or multi-caller interfaces, add the new interface alongside the old one while you move callers over (`parallel change` in `references/catalog.md`).
+3. **Sequence.** Open `references/catalog.md` and list the sequence of steps in plain words. For tactical work, list the sequence in chat. For strategic work, use `toby-swd-plan` when the user asks for a plan or accepts your offer to write one. Wait for approval of the plan before editing code. Check every caller against the revised contract. Update callers together when they can ship in one change and the contract permits it. Keep both interfaces during a staged migration. Run the tests for affected callers.
 4. **Apply.** Apply one refactoring step (or one caller batch in a parallel change) and run the tests before starting the next step. Commit after each passing step when the user asked for commits.
 5. **Finish.** Search the repo for every removed or replaced identifier, and list any remaining match with the reason it stays.
 

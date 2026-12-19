@@ -19,7 +19,8 @@ Ask what the code would look like if it had been designed for this change. When 
 
 - a business value (such as a 30-day refund window) or a multi-condition rule that you would otherwise copy or edit in two places
 - a business rule computed inside an entry point that this change must edit or reuse
-- a branch you would have to hunt for across multiple files, or a misleading name in the touched path
+- a branch you must trace across files to make the change safely
+- a name that hides a write or would lead you to change the wrong rule
 
 Find every caller that applies the rule, including files you didn’t expect to edit. If copies disagree, check which behavior the user expects. Keep corrections separate from the move.
 

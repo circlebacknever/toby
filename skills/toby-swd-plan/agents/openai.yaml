@@ -1,4 +1,4 @@
 interface:
   display_name: "Toby SWD Plan"
-  short_description: "Write a plan as vertical slices with checks that can fail"
-  default_prompt: "Use $toby-swd-plan to cut the work into slices and write a plan whose checks can fail."
+  short_description: "Plan changes a person can try and verify"
+  default_prompt: "Use $toby-swd-plan to write a plan with something I can try after each group."

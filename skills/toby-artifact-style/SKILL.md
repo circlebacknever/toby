@@ -11,7 +11,7 @@ description: >-
 
 # Toby Artifact Style
 
-Apply these color tokens, typography rules, composition modes, and copy tests to every visual artifact.
+Choose a layout that helps the reader understand the subject, compare evidence or make a decision.
 
 ## Terms
 
@@ -32,7 +32,7 @@ Apply these color tokens, typography rules, composition modes, and copy tests to
 
 ## Reference files
 
-Open the reference file that matches the artifact:
+Open the references for the parts you need.
 
 - Paragraphs, heroes, feature cards, CTAs, or copy rewrites: `references/copy.md`
 - Charts, plots, or data visualizations: `references/charts.md`
@@ -45,7 +45,7 @@ Open the reference file that matches the artifact:
 
 ## Before you build
 
-Complete these six decisions before writing markup or code:
+Decide what the reader needs to do before you write markup or code.
 
 1. **Job:** decide whether the artifact teaches a mechanism, summarizes evidence, serves as a reference, walks through a process, or supports a decision.
 2. **Composition mode:** pick one of the five modes below.
@@ -56,7 +56,7 @@ Complete these six decisions before writing markup or code:
 
 ## Composition modes
 
-Pick one mode per artifact, and switch the mode, ink placement, and logo mark when building a second artifact in the same session:
+Choose the layout that fits the task. Keep related pieces consistent. For distinct alternatives, vary the layout, dark panels and logo to show how each approach works.
 
 - **Dense reference:** multi-column card grids with KV pairs and tables on paper, using ink only to highlight a key measurement or decision.
 - **Spacious argument:** one concept per section with generous whitespace for derivations or worked examples, using ink only at summary or decision points.
@@ -116,7 +116,7 @@ Pick one mode per artifact, and switch the mode, ink placement, and logo mark wh
 --toby-unknown-soft: #ebe8e3;  --toby-unknown-tint: #c4bfb6;  --toby-unknown-text: #3f3d39;
 ```
 
-## Typography, motion, and imagery
+## Visual details
 
 - **Typography:** use Inter (`400` body, `500` emphasis, `600` headings, never `700`) and JetBrains Mono (`400`, `500`) with `tabular-nums` everywhere. Standard px sizes are `display 34`, `h1 28`, `h2 22`, `section 18`, `body 14`, `body-sm 13`, `meta 12`, `eyebrow 11`, and `mono 13` (deck slide titles scale with `references/decks.md`). Use sentence case for headings and body text, and UPPERCASE with `+0.12em` tracking only on eyebrows.
 - **Color and motion:** never use gradients, rainbow scales, glow, colored shadows, spring bounces, scale entrances, or decorative animation. Use only opacity fades, 4–8px menu/toast slides, focus rings, chevron rotation, and user-controlled simulation steps.
@@ -124,13 +124,13 @@ Pick one mode per artifact, and switch the mode, ink placement, and logo mark wh
 
 ## Logos
 
-Build each artifact's logo from three parts: a 1px hairline geometric mark, one lowercase word for the topic in Inter 600, and a single `--toby-accent` red dot.
+Use a 1px geometric mark, one lowercase word for the topic in Inter 600 and a single `--toby-accent` red dot.
 
-Match the mark to the subject's structure (`references/geometry.md`): a grid or crosshair for a network, nested squares for recursion, a partial orbit arc for a cycle, a Y-fork for a decision tree, a ticked rail for a time series, a bell curve for a distribution, or stacked bars for a queue. If you can't state why the mark fits the subject, pick another mark.
+Match the mark to the subject's structure (`references/geometry.md`). A fork can represent a decision, a partial orbit can show a cycle and stacked bars can represent a queue.
 
-## Purpose and output types
+## Output formats
 
-Remove any panel or slide that doesn't teach a concept, state a measurement, define a term, list a constraint, show a worked step, or ask a check question.
+Keep panels that help the reader learn, compare, decide or act. Remove panels that repeat information without helping the reader use it.
 
 - **HTML or React:** load Inter and JetBrains Mono from Google Fonts with system fallbacks. Set the page to `--toby-paper`, and set cards to `--toby-paper-3` with a 1px `--border-hairline` border.
 - **SVG or HTML widget (`visualize` tool):** call `visualize:read_me` first, replace its CSS variables with these tokens, and fill a top-level `<rect>` or wrapper with `--toby-paper` when a background is needed.
@@ -138,11 +138,4 @@ Remove any panel or slide that doesn't teach a concept, state a measurement, def
 
 ## Copy rules
 
-Check every sentence of artifact copy against the four tests in `references/copy.md`:
-
-1. **Cite:** state the source, measurement, or mechanism.
-2. **Negation:** the opposite of the claim must be a meaningful statement someone could argue for.
-3. **Substitution:** replacing the subject with an unrelated noun must make the sentence nonsense.
-4. **Reader-skim:** cut any sentence a knowledgeable reader could skip without losing information.
-
-Give every number a unit, and place every caveat and assumption right next to the claim it qualifies.
+Check factual claims against their sources. Include units with measurements. Put any assumptions or uncertainty next to the claim they affect. Keep labels, instructions and definitions the reader needs. See `references/copy.md` for examples.
