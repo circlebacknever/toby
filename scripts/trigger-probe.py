@@ -14,11 +14,7 @@ spec = importlib.util.spec_from_file_location(
 validate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(validate)
 
-# Claude Code and Copilot drop a skill with `disable-model-invocation: true`
-# from the listing, and Codex drops one with `policy.allow_implicit_invocation:
-# false` in `agents/openai.yaml`. Kiro reads neither field, so it lists every
-# skill. The trigger eval reads the listing a host would show.
-HOSTS = ["Claude Code", "Codex", "Copilot", "Kiro"]
+HOSTS = ["Claude Code", "Codex", "Copilot"]
 
 
 def listing(host: str) -> list[str]:
@@ -26,12 +22,12 @@ def listing(host: str) -> list[str]:
 
 
 def eligible(host: str, command: str | None = None) -> list[str]:
-    """Apply the guide's command requirement even when the host displays the skill."""
+    """Use the host's automatic selection unless the user invoked a command."""
     if command:
         if command not in {d.name for d in validate.skill_dirs()}:
             raise ValueError(f"Unknown command: {command}")
         return [command]
-    return [name for name in listing(host) if name not in validate.INVOKE_ONLY_SKILLS]
+    return listing(host)
 
 
 def main() -> int:

@@ -22,7 +22,7 @@ UNINSTALL=0
 RETIRED_SKILLS=(toby-feature-dev toby-simplify-code toby-swd-complexity toby-squall)
 
 usage() {
-  printf 'Usage: %s [--tool codex|claude|copilot|github|kiro|all] [--link] [--output-style] [--status] [--uninstall] [--dry-run] [--force]\n' "$0"
+  printf 'Usage: %s [--tool codex|claude|copilot|github|all] [--link] [--output-style] [--status] [--uninstall] [--dry-run] [--force]\n' "$0"
   printf '       github is an alias for copilot (GitHub Copilot CLI, ~/.copilot).\n'
   printf '       Pass comma-separated names to target multiple tools (--tool claude,codex).\n'
   printf '       When --tool is omitted, the installer targets tools whose home folder exists.\n'
@@ -85,14 +85,13 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-ALL_TOOLS=(codex claude copilot kiro)
+ALL_TOOLS=(codex claude copilot)
 
 tool_home() {
   case "$1" in
     codex)   printf '%s\n' "${CODEX_HOME:-$HOME/.codex}" ;;
     claude)  printf '%s\n' "$HOME/.claude" ;;
     copilot) printf '%s\n' "$HOME/.copilot" ;;
-    kiro)    printf '%s\n' "$HOME/.kiro" ;;
   esac
 }
 
@@ -111,7 +110,6 @@ tool_instruction_source() {
       fi
       ;;
     copilot) printf '%s\n' "$ROOT/instructions/copilot/copilot-instructions.md" ;;
-    kiro)    printf '%s\n' "$ROOT/instructions/kiro/toby-instructions.md" ;;
   esac
 }
 
@@ -122,14 +120,6 @@ tool_instruction_target() {
     codex)   printf '%s/AGENTS.md\n' "$home" ;;
     claude)  printf '%s/CLAUDE.md\n' "$home" ;;
     copilot) printf '%s/copilot-instructions.md\n' "$home" ;;
-    kiro)    printf '%s/steering/toby-instructions.md\n' "$home" ;;
-  esac
-}
-
-tool_instruction_mode() {
-  case "$1" in
-    kiro) printf 'dedicated\n' ;;
-    *)    printf 'merge\n' ;;
   esac
 }
 
@@ -155,7 +145,7 @@ if [[ "$TOOL_SET" -eq 1 ]]; then
           add_selected_tool "$candidate"
         done
         ;;
-      codex|claude|copilot|kiro)
+      codex|claude|copilot)
         add_selected_tool "$raw"
         ;;
       *)
@@ -262,7 +252,6 @@ install_output_style() {
 install_instruction_file() {
   local source="$1"
   local target="$2"
-  local mode="${3:-merge}"
 
   run mkdir -p "$(dirname "$target")"
 
@@ -275,7 +264,7 @@ install_instruction_file() {
     return
   fi
 
-  python3 - "$source" "$target" "$FORCE" "$mode" <<'PY'
+  python3 - "$source" "$target" "$FORCE" <<'PY'
 from pathlib import Path
 import re
 import sys
@@ -283,10 +272,6 @@ import sys
 source = Path(sys.argv[1])
 target = Path(sys.argv[2])
 force = sys.argv[3] == "1"
-mode = sys.argv[4]
-
-if mode not in {"merge", "dedicated"}:
-    raise SystemExit(f"Unknown voice install mode: {mode}")
 
 source_text = source.read_text()
 block_re = re.compile(
@@ -318,18 +303,15 @@ if not force:
         f"Refusing to change {target}; no Toby marker block found. Pass --force to append the Toby block."
     )
 
-if mode == "dedicated":
-    target.write_text(source_text)
-else:
-    sep = "" if target_text.endswith("\n") else "\n"
-    target.write_text(target_text + sep + "\n" + source_block + "\n")
+sep = "" if target_text.endswith("\n") else "\n"
+target.write_text(target_text + sep + "\n" + source_block + "\n")
 PY
 }
 
 install_tool() {
   local tool="$1"
   install_skills "$(tool_skills_dir "$tool")"
-  install_instruction_file "$(tool_instruction_source "$tool")" "$(tool_instruction_target "$tool")" "$(tool_instruction_mode "$tool")"
+  install_instruction_file "$(tool_instruction_source "$tool")" "$(tool_instruction_target "$tool")"
   if [[ "$tool" == "claude" ]]; then
     if [[ "$OUTPUT_STYLE" -eq 1 ]]; then
       install_output_style
@@ -430,11 +412,10 @@ PY
 run_uninstall() {
   local candidate
   for candidate in "${SELECTED_TOOLS[@]:-}"; do
-    local skills_dir home instr_target mode
+    local skills_dir home instr_target
     home="$(tool_home "$candidate")"
     skills_dir="$(tool_skills_dir "$candidate")"
     instr_target="$(tool_instruction_target "$candidate")"
-    mode="$(tool_instruction_mode "$candidate")"
 
     if [[ -d "$skills_dir" ]]; then
       local installed_skill
@@ -450,22 +431,18 @@ run_uninstall() {
       if [[ "$DRY_RUN" -eq 1 ]]; then
         printf '[dry-run] remove Toby instruction block from %s\n' "$instr_target"
       else
-        python3 - "$instr_target" "$mode" <<'PY'
+        python3 - "$instr_target" <<'PY'
 import re
 import sys
 from pathlib import Path
 
 target = Path(sys.argv[1])
-mode = sys.argv[2]
 text = target.read_text()
 block_re = re.compile(
     r"\n?<!-- BEGIN TOBY INSTRUCTIONS -->\n?.*?\n?<!-- END TOBY INSTRUCTIONS -->\n?",
     re.S,
 )
 if not block_re.search(text):
-    raise SystemExit(0)
-if mode == "dedicated":
-    target.unlink()
     raise SystemExit(0)
 remaining = block_re.sub("\n", text).strip()
 if remaining:

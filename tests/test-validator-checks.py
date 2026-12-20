@@ -221,12 +221,16 @@ check(
     "the boundary table covers every skill once",
     all(boundaries.count(f"| `{name}` |") == 1 for name in names),
 )
+check(
+    "the probe covers the supported tools",
+    set(probe.HOSTS) == {"Claude Code", "Codex", "Copilot"},
+)
 for host in probe.HOSTS:
     listed = set(probe.listing(host))
     optional = set(v.INVOKE_ONLY_SKILLS)
     check(
         f"{host} lists the expected descriptions",
-        listed == (names if host == "Kiro" else names - optional),
+        listed == names - optional,
     )
     missing = {
         key for key, row in cases.items() if not row.get("Required", set()) <= listed

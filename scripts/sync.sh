@@ -106,7 +106,6 @@ marker_targets = [
     root / "AGENTS.md",
     root / "instructions" / "claude" / "CLAUDE.md",
     root / "instructions" / "copilot" / "copilot-instructions.md",
-    root / "instructions" / "kiro" / "toby-instructions.md",
 ]
 
 block_re = re.compile(

@@ -23,10 +23,21 @@ TOOLS="
 codex|.codex/skills|.codex/AGENTS.md
 claude|.claude/skills|.claude/CLAUDE.md
 copilot|.copilot/skills|.copilot/copilot-instructions.md
-kiro|.kiro/skills|.kiro/steering/toby-instructions.md
 "
 
 tool_rows() { printf '%s\n' "$TOOLS" | grep -v '^[[:space:]]*$'; }
+
+# Compare the whole home so an unexpected tool or file fails the check.
+home_contains_only() {
+  local home="$1"
+  shift
+  [[ -d "$home" ]] || return 1
+  if [[ "$#" -eq 0 ]]; then
+    [[ -z "$(ls -A "$home")" ]]
+    return
+  fi
+  diff <(printf '%s\n' "$@" | sort) <(ls -A1 "$home" | sort) >/dev/null
+}
 
 EXPECTED_PER_TOOL="$(find "$ROOT/skills" -mindepth 2 -maxdepth 2 -name SKILL.md | wc -l | tr -d ' ')"
 TOOL_COUNT="$(tool_rows | wc -l | tr -d ' ')"
@@ -70,7 +81,9 @@ PY
 FRESH="$TMP_ROOT/fresh"
 install_into "$FRESH" --tool all --force >/dev/null
 
+expected_homes=()
 while IFS='|' read -r label skills_rel instr_rel; do
+  expected_homes+=("${skills_rel%%/*}")
   dir="$FRESH/$skills_rel"
   instr="$FRESH/$instr_rel"
 
@@ -102,11 +115,19 @@ while IFS='|' read -r label skills_rel instr_rel; do
 
 done < <(tool_rows)
 
-kiro_steering="$FRESH/.kiro/steering/toby-instructions.md"
-if [[ -f "$kiro_steering" ]] && grep -q '^inclusion: always$' "$kiro_steering"; then
-  pass kiro "steering uses inclusion: always"
+if home_contains_only "$FRESH" "${expected_homes[@]}"; then
+  pass tools "--tool all creates exactly the supported tool homes"
 else
-  flunk kiro "steering missing inclusion: always"
+  flunk tools "--tool all created unexpected tool homes"
+fi
+
+status=0
+out="$(install_into "$TMP_ROOT/unsupported" --tool claude,unknown 2>&1)" || status=$?
+if [[ "$status" -eq 2 && "$out" == *"Usage:"* && "$out" != *unknown* ]] \
+  && home_contains_only "$TMP_ROOT/unsupported"; then
+  pass tools "an unsupported tool stops the whole request before installation"
+else
+  flunk tools "an unsupported tool was accepted or allowed a partial install"
 fi
 
 total="$(find "$FRESH" -path '*/skills/toby-*/SKILL.md' | wc -l | tr -d ' ')"
@@ -165,7 +186,7 @@ status=0
 out="$(install_into "$PARTIAL" --tool all 2>&1)" || status=$?
 if [[ "$status" -eq 0 ]]; then
   flunk safety "install with conflicts exited 0"
-elif [[ -e "$PARTIAL/.codex/skills" || -e "$PARTIAL/.copilot" || -e "$PARTIAL/.kiro" ]]; then
+elif [[ -e "$PARTIAL/.codex/skills" ]] || ! home_contains_only "$PARTIAL" .claude .codex; then
   flunk safety "install with conflicts wrote files before it stopped"
 elif [[ "$(cat "$PARTIAL/.claude/skills/toby-voice/SKILL.md")" != "hand edit" ]]; then
   flunk safety "install with conflicts replaced an existing skill"
@@ -344,11 +365,12 @@ fi
 # --- 6. auto-detect installed tools and comma-separated --tool ----------------
 
 AUTO_HOME="$TMP_ROOT/autodetect"
-mkdir -p "$AUTO_HOME/.claude" "$AUTO_HOME/.kiro"
+mkdir -p "$AUTO_HOME/.claude" "$AUTO_HOME/.copilot" "$AUTO_HOME/.other"
 if install_into "$AUTO_HOME" >/dev/null 2>&1 \
   && [[ -f "$AUTO_HOME/.claude/skills/toby-voice/SKILL.md" ]] \
-  && [[ -f "$AUTO_HOME/.kiro/skills/toby-voice/SKILL.md" ]] \
-  && [[ ! -e "$AUTO_HOME/.codex" && ! -e "$AUTO_HOME/.copilot" ]]; then
+  && [[ -f "$AUTO_HOME/.copilot/skills/toby-voice/SKILL.md" ]] \
+  && home_contains_only "$AUTO_HOME" .claude .copilot .other \
+  && home_contains_only "$AUTO_HOME/.other"; then
   pass tools "omitting --tool installs only detected tool homes"
 else
   flunk tools "omitting --tool did not restrict install to detected tool homes"
@@ -358,7 +380,7 @@ MULTI_HOME="$TMP_ROOT/multi"
 if install_into "$MULTI_HOME" --tool claude,codex >/dev/null 2>&1 \
   && [[ -f "$MULTI_HOME/.claude/skills/toby-voice/SKILL.md" ]] \
   && [[ -f "$MULTI_HOME/.codex/skills/toby-voice/SKILL.md" ]] \
-  && [[ ! -e "$MULTI_HOME/.copilot" && ! -e "$MULTI_HOME/.kiro" ]]; then
+  && home_contains_only "$MULTI_HOME" .claude .codex; then
   pass tools "--tool claude,codex installs selected tools"
 else
   flunk tools "--tool claude,codex did not install the selected tools"

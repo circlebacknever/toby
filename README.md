@@ -25,9 +25,8 @@ Run `scripts/install.sh` to install Toby for the tools in the preview. To select
 | Codex | `~/.codex/skills/toby-*` | `~/.codex/AGENTS.md` |
 | Claude Code | `~/.claude/skills/toby-*` | `~/.claude/CLAUDE.md` |
 | GitHub Copilot CLI | `~/.copilot/skills/toby-*` | `~/.copilot/copilot-instructions.md` |
-| Kiro | `~/.kiro/skills/toby-*` | `~/.kiro/steering/toby-instructions.md` |
 
-By default, the installer selects tools whose folders already exist. If it finds none, it selects all four. For Codex, it uses `CODEX_HOME` when set.
+By default, the installer selects supported tools whose folders already exist. If it can't find any, it selects all three. For Codex, it uses `CODEX_HOME` when set.
 
 | What you want | Command |
 | --- | --- |
@@ -38,9 +37,9 @@ By default, the installer selects tools whose folders already exist. If it finds
 | Compare installed files with this repo | `scripts/install.sh --status` |
 | Remove Toby from Codex | `scripts/install.sh --uninstall --tool codex` |
 
-Use `--tool kiro` for Kiro or `--tool copilot` for the GitHub Copilot CLI. The alias `--tool github` also selects the CLI. The installer leaves each project's `.github/` folder alone.
+Use `--tool copilot` or its alias `--tool github` for the GitHub Copilot CLI. The installer leaves each project's `.github/` folder alone.
 
-Without `--tool`, both `--status` and `--uninstall` cover all four tools. Back up any edits to installed skills before uninstalling. Uninstall removes the `toby-*` skill folders, including your edits.
+Without `--tool`, both `--status` and `--uninstall` cover all three tools. Back up any edits to installed skills before uninstalling. Uninstall removes the `toby-*` skill folders, including your edits.
 
 ## Updating Toby
 
@@ -65,8 +64,6 @@ The installer also checks each tool's instruction file. If the file already cont
 ```
 
 If an existing file lacks those markers, the installer stops. With `--force`, it appends Toby's instructions to the Codex, Claude Code or Copilot file.
-
-Back up Kiro's `toby-instructions.md` before using `--force`. If the file lacks Toby's markers, the installer replaces the entire file.
 
 ### How checks work
 
@@ -170,7 +167,7 @@ The guides favor code that callers can use without knowing the implementation. F
 
 ## Checking changes
 
-Before you push, check the skills, preview the installation for all four tools and look for whitespace errors.
+Before you push, check the skills, preview the installation for all supported tools and look for whitespace errors.
 
 ```sh
 python3 evals/run.py gates

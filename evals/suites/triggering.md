@@ -2,7 +2,7 @@
 
 These prompts test which skills an agent selects from their descriptions.
 
-Run `python3 -B scripts/trigger-probe.py` to see which descriptions each host lists according to the repo metadata. Use `--host Codex --automatic` to exclude command-only skills. Use `--host Kiro --command toby-plain` to check a direct command. A listing shows what the host can offer. Only a separate run with a fresh agent measures what it selects.
+Run `python3 -B scripts/trigger-probe.py` to see which skills each tool can select automatically according to the repo metadata. Use `--host Codex --automatic` to check Codex alone. Use `--host Copilot --command toby-plain` to check a direct command. Only a separate run with a fresh agent measures what it selects.
 
 Run `python3 -B evals/run.py prompt triggering` to print the prompts without answers. Score the initial selection. A skill opened later by another skill counts only if its own description also matches the request.
 

@@ -108,16 +108,25 @@ Material:
 
 ```
 $ scripts/install.sh --help
-Usage: scripts/install.sh [--tool codex|claude|copilot|github|kiro|all] [--output-style] [--dry-run] [--force]
-  --hooks         Install the voice checker and the two hooks to
-                  ~/.claude/toby, then print the settings.json block to
-                  paste. Does not edit settings.json itself.
-  --output-style  Claude Code only. Install the writing rules as an output
-                  style, and install the shorter CLAUDE.md that leaves them
-                  out. Costs about 200 tokens more than the default, and
-                  puts the rules in the system prompt. You must then turn
-                  the style on: /config, Output style, Toby. Without that
-                  step the voice rules are not loaded at all.
+Usage: scripts/install.sh [--tool codex|claude|copilot|github|all] [--link] [--output-style] [--status] [--uninstall] [--dry-run] [--force]
+       github is an alias for copilot (GitHub Copilot CLI, ~/.copilot).
+       Pass comma-separated names to target multiple tools (--tool claude,codex).
+       When --tool is omitted, the installer targets tools whose home folder exists.
+
+  --link            Symlink skill folders and the Claude output style to this
+                    checkout so git pull updates them in place.
+  --status          Report whether each tool is installed and in sync with
+                    this checkout. Exits 1 when an installed file differs.
+  --uninstall       Remove Toby skills, output style, and instruction
+                    marker blocks while keeping surrounding user notes.
+  --force           Replace modified Toby skill directories, and append the
+                    Toby block to instruction files that have no marker block.
+  --output-style    Claude Code only. Install the writing rules as an output
+                    style, and install the shorter CLAUDE.md that leaves them
+                    out. Costs about 200 tokens more than the default, and
+                    puts the rules in the system prompt. You must then turn
+                    the style on: /config, Output style, Toby. Without that
+                    step the voice rules are not loaded at all.
 ```
 
 Without `--output-style`, the installer writes the full guide into `CLAUDE.md`.

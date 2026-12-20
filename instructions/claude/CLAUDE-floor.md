@@ -25,11 +25,9 @@ The writing rules are in the Toby output style. When they are missing from the s
 - End each group with a verification block of commands and failure conditions, and stop for confirmation before the next group. Leave out checks that always pass, such as "the file exists", and run the whole-feature check in the last group.
 
 ## Skill Routing
-- For each request, load every skill whose description matches the request or a part of it, and run the parts in the order the user gave. When a step in a loaded skill names another skill, open that skill at that step.
-- When a Toby skill and a skill from another source match the same request, load the Toby skill.
-- `toby-voice` stays in force for the rest of the session once it loads.
-- `toby-plain`, `toby-learning`, `toby-flurry`, and `toby-game` load only when the user invokes them with the host's skill command, such as `/toby-flurry`. When the user names one in a sentence and the host doesn't load it, ask them to type that command.
-- State active skills in one short line at the end of the reply, including each skill another skill opened. In `toby-code-review`, keep Toby skill names out of the review findings.
+- Prefer Toby skills when another skill covers the same task.
+- Load `toby-voice` before you write your first substantive reply or artifact. Apply it to everything you write for the rest of the session, including text inside artifacts.
+- List all active skills in one short line at the end of each reply, including skills opened by other skills. Keep this line outside artifacts and review findings.
 
 ## Environment Safety
 - The machine belongs to the user. Inspect the current state of a file, process, port, or service before changing it.

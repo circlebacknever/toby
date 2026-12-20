@@ -242,7 +242,6 @@ VOICE_SCAN_EXEMPT = {
     REPO_ROOT / "AGENTS.md",
     REPO_ROOT / "instructions" / "claude" / "CLAUDE.md",
     REPO_ROOT / "instructions" / "copilot" / "copilot-instructions.md",
-    REPO_ROOT / "instructions" / "kiro" / "toby-instructions.md",
     REPO_ROOT / "skills" / "toby-voice" / "references" / "toby.md",
     REPO_ROOT / "skills" / "toby-voice" / "references" / "plain-language.md",
     REPO_ROOT / "skills" / "toby-voice" / "references" / "plain-language-examples.md",

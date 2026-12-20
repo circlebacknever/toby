@@ -36,7 +36,7 @@ OLD_REFERENCES = [
     re.compile(r"\b" + "as" + "tro" + r"\b"),
 ]
 
-REVIEW_TOOL_NAMES = re.compile(r"\b(Codex|Claude|Kiro|Copilot)\b")
+REVIEW_TOOL_NAMES = re.compile(r"\b(Codex|Claude|Copilot)\b")
 
 # The repo path for the operating guide. Nothing installs under this name, so a
 # skill that cites it sends the reader to a file that is not there.
@@ -59,8 +59,7 @@ OPERATING_GUIDE_PATHS = [
 VOICE_REFERENCE_COPY = REPO_ROOT / "skills" / "toby-voice" / "references" / "toby.md"
 
 
-# Ceiling every current CLI target accepts (agentskills/Kiro allow up to 1024;
-# Claude Code allows more). Stay under this and the skill loads everywhere.
+# The Agent Skills limit lets every supported tool read the description.
 DESCRIPTION_MAX = 1024
 
 
@@ -138,7 +137,6 @@ def check_instruction_sync(errors: list[str]) -> None:
         REPO_ROOT / "AGENTS.md",
         REPO_ROOT / "instructions" / "claude" / "CLAUDE.md",
         REPO_ROOT / "instructions" / "copilot" / "copilot-instructions.md",
-        REPO_ROOT / "instructions" / "kiro" / "toby-instructions.md",
     ]
     for target in targets:
         try:
@@ -152,10 +150,6 @@ def check_instruction_sync(errors: list[str]) -> None:
     ref = REPO_ROOT / "skills" / "toby-voice" / "references" / "toby.md"
     if ref.read_text().strip() + "\n" != instructions:
         errors.append(f"{ref} is out of sync with base/toby.md")
-
-    kiro = (REPO_ROOT / "instructions" / "kiro" / "toby-instructions.md").read_text()
-    if "inclusion: always" not in kiro.split("---", 2)[1]:
-        errors.append("instructions/kiro/toby-instructions.md must use inclusion: always")
 
 
 OUTPUT_STYLE = REPO_ROOT / "output-styles" / "toby.md"
@@ -339,8 +333,8 @@ def check_operating_guide_refs(errors: list[str]) -> None:
     Skills install standalone. The guide installs as a marked block inside
     whichever file the host tool already reads, so `base/toby.md` is a repo
     path that exists nowhere after install, and `AGENTS.md's ask-list` is only
-    the right filename on one of the four targets. Say "the operating guide";
-    it is always loaded, so no path is needed to reach it. Plain `AGENTS.md`
+    the right filename for Codex. Say "the operating guide" because each
+    tool loads it from a different path. Plain `AGENTS.md`
     stays legal because toby-swd-docs means the user's own module doc by it.
     """
     for path in text_files(REPO_ROOT / "skills"):
@@ -549,19 +543,14 @@ ROUTING_GROUPS = {
 COLOAD_TOKEN_CEILING = 20000
 
 # These four skills require an explicit command, even if the host lists them.
-# The description states the rule for Kiro, which has no field that hides a
-# skill. Claude Code, Copilot, and Codex enforce it through the host fields.
-# Each skill needs the description clause and both host fields. toby-game once
-# had the clause and nothing else, which left the rule stated once and enforced
-# nowhere.
+# The description explains how to run the command. Each tool checks its
+# own settings to exclude the skill from automatic selection.
 INVOKE_ONLY_SKILLS = ["toby-game", "toby-flurry", "toby-learning", "toby-plain"]
 CODEX_HIDE_RE = re.compile(r"^policy:\s*\n(?:[ \t]+.*\n)*?[ \t]+allow_implicit_invocation:\s*false\b", re.M)
 
 
 def hidden_on(host: str, skill_dir: Path) -> bool:
     """Read the field each host uses to exclude a skill from automatic selection."""
-    if host == "Kiro":
-        return False
     if host == "Codex":
         policy = skill_dir / "agents" / "openai.yaml"
         return policy.is_file() and bool(CODEX_HIDE_RE.search(policy.read_text()))
@@ -902,7 +891,6 @@ INSTALL_TARGETS = [
     Path.home() / ".codex" / "skills",
     Path.home() / ".claude" / "skills",
     Path.home() / ".copilot" / "skills",
-    Path.home() / ".kiro" / "skills",
 ]
 
 
