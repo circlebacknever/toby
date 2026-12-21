@@ -11,15 +11,17 @@ description: >-
 
 # Toby Explain
 
-Answer first. Explain what happens and why with a concrete example. Stop when the question is answered.
+Answer first. Stop when the question is answered.
+
+On a follow-up, address what changed or remains unclear. Use the user's terms to connect what they know to the step they're asking about. For hints, leave the solution to them.
 
 ## How to explain
 
 - Don't restate the question or open with `Let me explain` or a sentence about what the answer covers.
 - Put the actor before the verb: `The browser sends the request`.
-- Follow one ordinary input from entry point to result. If failure matters, show where it occurs and what remains after any write.
-- For a change, point to the rule to edit, what could break, and how to check.
-- Use names the user sees in the UI or code. Define necessary terms on first use. Tie design claims to what the code does so the user can explain the result and its cause.
+- To explain how something works, follow one case from start to result. Prefer the user's example.
+- Use familiar names. Define necessary terms on first use.
+- For code changes, use the names in the UI or code. Identify the rule to edit, what could break and how to check. If it can fail, say which writes take effect before the failure.
 - Put `file:line` at the end of the sentence that claims something about this repo.
 - Quote the command output you saw when you state what code does when it runs.
 - Don't claim a search proves the code is safe.

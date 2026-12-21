@@ -31,7 +31,7 @@ Open `toby-swd-hardening` for pool/concurrency limits and `toby-swd-observabilit
 
 ## Report
 
-Report the command and both measurements. Mention gaps that could change the result, such as production data volume.
+Report the command and both measurements. If one step got faster, say whether the whole job took less time or whether you measured only that step. Mention gaps that could change the result, such as production data volume.
 
 ## Performance design
 
